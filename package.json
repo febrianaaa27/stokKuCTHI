@@ -1,0 +1,17 @@
+{
+  "name": "stokku-landing-page",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StokKu landing page, Admin & User/Sales dashboards, and REST API based on prd.md",
+  "scripts": {
+    "dev": "node --watch --watch-preserve-output server.js --dev",
+    "start": "node server.js",
+    "preview": "node server.js",
+    "test": "node test/api.test.js && node test/thermal-printer.test.js && node test/breadcrumb.test.js && node test/chart.test.js && node test/dropdown-menu.test.js && node test/toast.test.js && node test/home-stock.test.js && node test/login-ui.test.js",
+    "supabase:check": "node scripts/verify-supabase.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "dotenv": "^18.0.10"
+  }
+}

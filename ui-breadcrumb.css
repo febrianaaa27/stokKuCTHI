@@ -1,0 +1,350 @@
+/* ==========================================================================
+   StokKu UI Breadcrumb — Base UI / shadcn/ui (base-nova) Component
+   Composition: Breadcrumb > BreadcrumbList > BreadcrumbItem /
+                BreadcrumbLink / BreadcrumbPage / BreadcrumbSeparator /
+                BreadcrumbEllipsis (+ DropdownMenu & RTL support)
+   ========================================================================== */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ui-breadcrumb {
+  display: block;
+  min-width: 0;
+  font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
+}
+
+.ui-breadcrumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary, #64748b);
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 640px) {
+  .ui-breadcrumb-list {
+    gap: 0.48rem;
+  }
+}
+
+.ui-breadcrumb--nowrap .ui-breadcrumb-list {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.ui-breadcrumb--sm .ui-breadcrumb-list {
+  font-size: 0.76rem;
+  gap: 0.3rem;
+}
+
+.ui-breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-width: 0;
+}
+
+.ui-breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 0;
+  background: transparent;
+  padding: 0.14rem 0.34rem;
+  margin-inline: -0.2rem;
+  border-radius: 6px;
+  color: var(--color-text-secondary, #64748b);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    color 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.ui-breadcrumb-link:hover {
+  color: var(--color-text-primary, #0f172a);
+  background: var(--bg-muted, #f1f5f9);
+}
+
+.ui-breadcrumb-link:focus-visible,
+.ui-breadcrumb-ellipsis-btn:focus-visible,
+.ui-breadcrumb-dropdown-trigger:focus-visible {
+  outline: 2px solid var(--color-primary, #1d4ed8);
+  outline-offset: 2px;
+}
+
+.ui-breadcrumb-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 0;
+  background: transparent;
+  padding: 0.14rem 0.34rem;
+  margin-inline: -0.2rem;
+  border-radius: 6px;
+  color: var(--color-text-secondary, #64748b);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    color 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.ui-breadcrumb-dropdown-trigger:hover,
+.ui-breadcrumb-dropdown-trigger[aria-expanded="true"] {
+  color: var(--color-text-primary, #0f172a);
+  background: var(--bg-muted, #f1f5f9);
+}
+
+.ui-breadcrumb-trigger-chevron {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.72;
+  transition: transform 0.14s ease;
+}
+
+.ui-breadcrumb-dropdown-trigger[aria-expanded="true"]
+  .ui-breadcrumb-trigger-chevron {
+  transform: rotate(180deg);
+}
+
+.ui-breadcrumb-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 600;
+  color: var(--color-text-primary, #0f172a);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.ui-breadcrumb-separator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-disabled, #94a3b8);
+  flex-shrink: 0;
+  user-select: none;
+  font-size: 0.8em;
+}
+
+.ui-breadcrumb-separator svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+[dir="rtl"] .ui-breadcrumb-separator svg,
+.ui-breadcrumb[dir="rtl"] .ui-breadcrumb-separator svg {
+  transform: rotate(180deg);
+}
+
+.ui-breadcrumb-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--color-text-secondary, #64748b);
+  flex-shrink: 0;
+}
+
+.ui-breadcrumb-ellipsis svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.ui-breadcrumb-ellipsis-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    color 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.ui-breadcrumb-ellipsis-btn:hover,
+.ui-breadcrumb-ellipsis-btn[aria-expanded="true"] {
+  color: var(--color-text-primary, #0f172a);
+  background: var(--bg-muted, #f1f5f9);
+}
+
+/* Floating shadcn/ui (base-nova) DropdownMenu for BreadcrumbItem / Ellipsis */
+.ui-breadcrumb-menu {
+  position: fixed;
+  z-index: 1500;
+  min-width: 196px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 4px;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow:
+    0 12px 30px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
+}
+
+.ui-breadcrumb-menu[hidden] {
+  display: none !important;
+}
+
+.ui-breadcrumb-menu-label {
+  padding: 0.34rem 0.55rem 0.24rem;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary, #64748b);
+}
+
+.ui-breadcrumb-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.44rem 0.6rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-primary, #0f172a);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.ui-breadcrumb-menu-item:hover,
+.ui-breadcrumb-menu-item:focus-visible,
+.ui-breadcrumb-menu-item.is-highlighted {
+  outline: none;
+  background: var(--bg-muted, #f1f5f9);
+}
+
+.ui-breadcrumb-menu-item[aria-current="page"],
+.ui-breadcrumb-menu-item.is-active {
+  background: var(--sidebar-accent, #eff6ff);
+  color: var(--color-primary, #1d4ed8);
+  font-weight: 600;
+}
+
+.ui-breadcrumb-menu-check {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--color-primary, #1d4ed8);
+}
+
+/* Topbar layout pairing Breadcrumb + concise subtitle */
+.topbar-breadcrumb-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar-breadcrumb-wrap .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ui-breadcrumb {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.topbar-breadcrumb-wrap .page-subtitle {
+  margin: 0;
+  padding-inline-start: 0.6rem;
+  border-inline-start: 1px solid var(--border-subtle, #e2e8f0);
+  border-left: none;
+  padding-left: 0;
+  font-size: 0.75rem;
+  color: var(--ink-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 140px;
+}
+
+@media (max-width: 960px) {
+  .topbar-breadcrumb-wrap .page-subtitle {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-breadcrumb-list {
+    font-size: 0.8rem;
+    gap: 0.25rem;
+  }
+
+  .ui-breadcrumb-link,
+  .ui-breadcrumb-dropdown-trigger {
+    max-width: 120px;
+    padding: 0.12rem 0.24rem;
+    margin-inline: -0.1rem;
+  }
+
+  .ui-breadcrumb-page {
+    max-width: 165px;
+  }
+}

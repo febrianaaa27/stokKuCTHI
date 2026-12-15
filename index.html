@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      StokKu — Manajemen Stok Multi-Toko, Penjualan & Nota Termal Bluetooth
+    </title>
+    <meta
+      name="description"
+      content="Aplikasi Android untuk memantau stok di banyak toko mitra secara real-time, mengunci penambahan stok khusus Admin, mencatat penjualan lapangan, serta mencetak nota termal Bluetooth 58mm/80mm lengkap dengan sisa stok terkini."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css?v=20261213a" />
+    <link rel="stylesheet" href="ui-select.css?v=20261210a" />
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main-content" data-i18n="skip_link"
+      >Langsung ke konten utama</a
+    >
+
+    <!-- Sticky Navigation -->
+    <header class="site-header" id="top">
+      <div class="container header-inner">
+        <a href="#top" class="brand" aria-label="StokKu Beranda">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <rect width="28" height="28" rx="7" fill="#1D4ED8" />
+              <path
+                d="M7.5 9.5L14 6L20.5 9.5V16.5L14 20L7.5 16.5V9.5Z"
+                stroke="#FFFFFF"
+                stroke-width="1.75"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M7.5 9.5L14 13L20.5 9.5"
+                stroke="#FFFFFF"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+              <path d="M14 13V20" stroke="#FFFFFF" stroke-width="1.5" />
+              <path
+                d="M10.5 22.5H17.5"
+                stroke="#38BDF8"
+                stroke-width="1.75"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>StokKu</strong>
+            <small data-i18n="brand_sub">Android POS &amp; Kontrol Stok</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="Navigasi utama">
+          <a href="#demo-lab" data-i18n="nav_demo">Simulasi Nota</a>
+          <a href="#rbac" data-i18n="nav_rbac">Kontrol Akses</a>
+          <a href="#offline" data-i18n="nav_offline">Keamanan &amp; Sync</a>
+          <a href="#fitur" data-i18n="nav_features">Fitur F1–F5</a>
+          <a href="#roadmap" data-i18n="nav_roadmap">Roadmap</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Pilihan Bahasa">
+            <button type="button" class="lang-btn is-active" data-lang="id">
+              ID
+            </button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+          <a href="dashboard.html" class="btn btn-ghost btn-sm"
+            >Dashboard Sales</a
+          >
+          <a href="admin.html" class="btn btn-ghost btn-sm">Dashboard Admin</a>
+          <a href="#pilot" class="btn btn-primary btn-sm" data-i18n="nav_cta"
+            >Ajukan Pilot</a
+          >
+          <button
+            type="button"
+            class="mobile-menu-btn"
+            id="mobileMenuBtn"
+            aria-expanded="false"
+            aria-controls="mobileNavDrawer"
+            aria-label="Buka menu navigasi"
+          >
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Drawer -->
+      <div class="mobile-nav-drawer" id="mobileNavDrawer" hidden>
+        <a href="#demo-lab" data-i18n="nav_demo">Simulasi Nota</a>
+        <a href="#rbac" data-i18n="nav_rbac">Kontrol Akses</a>
+        <a href="#offline" data-i18n="nav_offline">Keamanan &amp; Sync</a>
+        <a href="#fitur" data-i18n="nav_features">Fitur F1–F5</a>
+        <a href="#roadmap" data-i18n="nav_roadmap">Roadmap</a>
+        <a href="dashboard.html">Dashboard Sales</a>
+        <a href="admin.html">Dashboard Admin</a>
+        <a href="#pilot" class="btn btn-primary" data-i18n="nav_cta"
+          >Ajukan Pilot</a
+        >
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- HERO SECTION -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow-pill">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span data-i18n="hero_pill"
+                >Android 8.0+ · Bluetooth 58mm/80mm · Real-Time Sync</span
+              >
+            </div>
+
+            <h1 data-i18n="hero_title">
+              Satu sumber kebenaran stok untuk semua toko mitra.
+            </h1>
+
+            <p class="hero-lead" data-i18n="hero_lead">
+              Pantau stok puluhan toko mitra secara real-time, kunci penambahan
+              stok khusus Admin, catat penjualan lapangan, dan cetak nota termal
+              lengkap dengan <strong>sisa stok terkini</strong> dalam kurang
+              dari 5 detik.
+            </p>
+
+            <div class="hero-ctas">
+              <a
+                href="#demo-lab"
+                class="btn btn-primary btn-lg"
+                data-i18n="hero_cta_primary"
+              >
+                Uji Simulasi Nota &amp; Stok
+              </a>
+              <a
+                href="#rbac"
+                class="btn btn-ghost btn-lg"
+                data-i18n="hero_cta_secondary"
+              >
+                Lihat Matriks RBAC
+              </a>
+            </div>
+
+            <dl class="hero-metrics">
+              <div class="metric-item">
+                <dt>&lt; 5 dtk</dt>
+                <dd data-i18n="metric_print">
+                  Cetak nota Bluetooth hingga 10 produk
+                </dd>
+              </div>
+              <div class="metric-item">
+                <dt>≤ 5 dtk</dt>
+                <dd data-i18n="metric_sync">
+                  Sinkronisasi stok lintas perangkat
+                </dd>
+              </div>
+              <div class="metric-item">
+                <dt>0 celah</dt>
+                <dd data-i18n="metric_rbac">
+                  Staf dilarang tambah stok di server (403)
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Hero Visual: Live Field Phone + Extruding Thermal Receipt -->
+          <div
+            class="hero-stage"
+            aria-label="Pratinjau aplikasi Android StokKu dan nota termal"
+          >
+            <div class="hero-stage-card">
+              <div class="stage-topbar">
+                <div class="stage-store">
+                  <span class="store-badge" data-i18n="hero_badge_store"
+                    >TOKO AKTIF</span
+                  >
+                  <strong>Toko Sejahtera Jaya</strong>
+                  <span>Bandung · WIB</span>
+                </div>
+                <div class="conn-chip is-online" role="status">
+                  <span class="conn-dot"></span>
+                  <span id="heroConnLabel">Online · Push 2 dtk</span>
+                </div>
+              </div>
+
+              <div class="stage-body">
+                <!-- Mini Phone Feed -->
+                <div class="mini-pos-panel">
+                  <div class="mini-panel-head">
+                    <span data-i18n="hero_pos_role">Petugas: Rina (User)</span>
+                    <span class="mono-id" id="heroReceiptNo"
+                      >INV-20261208-A07-0012</span
+                    >
+                  </div>
+
+                  <ul class="mini-stock-list" id="heroStockList">
+                    <li>
+                      <div>
+                        <strong>PK+ CTHI</strong>
+                        <span
+                          >Rp 150.000 · <em data-i18n="stock_left">Sisa</em>:
+                          <b data-hero-stock="pk">48</b></span
+                        >
+                      </div>
+                      <span class="qty-pill">2x</span>
+                    </li>
+                    <li>
+                      <div>
+                        <strong>M23 CTHI 500ml</strong>
+                        <span
+                          >Rp 230.000 · <em data-i18n="stock_left">Sisa</em>:
+                          <b data-hero-stock="m23">31</b></span
+                        >
+                      </div>
+                      <span class="qty-pill">1x</span>
+                    </li>
+                    <li>
+                      <div>
+                        <strong>FIXSYA CTHI 250ml</strong>
+                        <span
+                          >Rp 50.000 · <em data-i18n="stock_left">Sisa</em>:
+                          <b data-hero-stock="fixsya">12</b></span
+                        >
+                      </div>
+                      <span class="qty-pill">3x</span>
+                    </li>
+                  </ul>
+
+                  <div class="mini-pos-footer">
+                    <div>
+                      <small data-i18n="hero_total_label"
+                        >Total Pembayaran</small
+                      >
+                      <strong>Rp 680.000</strong>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-accent btn-sm"
+                      id="heroDemoSaleBtn"
+                      data-i18n="hero_simulate_btn"
+                    >
+                      Simulasi Jual +1
+                    </button>
+                  </div>
+                  <p class="mini-guard-note">
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M8 1.5L13.5 3.8V7.8C13.5 11.2 11.1 13.9 8 14.8C4.9 13.9 2.5 11.2 2.5 7.8V3.8L8 1.5Z"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                      />
+                      <path
+                        d="M6 8.2L7.4 9.6L10.3 6.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span data-i18n="hero_guard_note"
+                      >Tombol +Restock disembunyikan &amp; ditolak server untuk
+                      akun User</span
+                    >
+                  </p>
+                </div>
+
+                <!-- Thermal Receipt Strip -->
+                <div class="hero-receipt-wrap">
+                  <div class="printer-slot" aria-hidden="true">
+                    <span>BLUETOOTH SPP · 58MM (32 KOL)</span>
+                  </div>
+                  <div class="thermal-paper is-compact" id="heroThermalPaper">
+                    <pre class="receipt-pre" id="heroReceiptPre"></pre>
+                    <div class="receipt-serrated" aria-hidden="true"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROBLEM VS SOLUTION BAND -->
+      <section class="problem-band">
+        <div class="container">
+          <div class="section-head">
+            <span class="section-kicker" data-i18n="prob_kicker"
+              >MASALAH LAPANGAN &amp; SOLUSI</span
+            >
+            <h2 data-i18n="prob_title">
+              Mengganti catatan manual yang rentan selisih dan manipulasi
+            </h2>
+          </div>
+
+          <div class="problem-grid">
+            <article class="problem-card">
+              <div class="problem-tag is-pain" data-i18n="prob_1_pain">
+                Masalah: Siapa pun bisa ubah angka stok
+              </div>
+              <h3 data-i18n="prob_1_title">Kunci Penambahan Stok di Server</h3>
+              <p data-i18n="prob_1_desc">
+                Hanya Admin yang boleh input stok masuk ke toko terdaftar. Staf
+                lapangan hanya mengurangi stok lewat transaksi keluar atau
+                penjualan, dengan validasi atomik di server.
+              </p>
+            </article>
+
+            <article class="problem-card">
+              <div class="problem-tag is-pain" data-i18n="prob_2_pain">
+                Masalah: Selisih toko sulit dilacak
+              </div>
+              <h3 data-i18n="prob_2_title">
+                Log Mutasi Append-Only &amp; Audit
+              </h3>
+              <p data-i18n="prob_2_desc">
+                Setiap perubahan stok (<code>MASUK</code>, <code>KELUAR</code>,
+                <code>JUAL</code>) mencatat pelaku, waktu, stok sebelum-sesudah,
+                dan alasan — tanpa fitur edit atau hapus, bahkan untuk Admin.
+              </p>
+            </article>
+
+            <article class="problem-card">
+              <div class="problem-tag is-pain" data-i18n="prob_3_pain">
+                Masalah: Nota terpisah &amp; sinyal toko lemah
+              </div>
+              <h3 data-i18n="prob_3_title">
+                Nota Termal Sisa Stok + Mode Offline
+              </h3>
+              <p data-i18n="prob_3_desc">
+                Pembeli menerima nota Bluetooth 58mm/80mm berisi rincian
+                transaksi dan sisa stok terkini. Saat sinyal hilang, antrean
+                lokal tetap mencatat penjualan dan mencetak struk.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE DEMO LAB: F3/F4/F5 -->
+      <section class="demo-lab" id="demo-lab">
+        <div class="container">
+          <div class="section-head is-split">
+            <div>
+              <span class="section-kicker" data-i18n="lab_kicker"
+                >SIMULASI INTERAKTIF F3 · F4 · F5</span
+              >
+              <h2 data-i18n="lab_title">
+                Uji alur penjualan, validasi stok &amp; pemformat nota termal
+              </h2>
+              <p data-i18n="lab_subtitle">
+                Satu modul pemformat menghasilkan pratinjau layar dan perintah
+                ESC/POS secara identik. Ubah jumlah produk, ganti lebar kertas
+                58mm vs 80mm, atau aktifkan penanda <code>SALINAN</code>.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              id="resetLabBtn"
+              data-i18n="lab_reset"
+            >
+              Reset Simulasi
+            </button>
+          </div>
+
+          <div class="lab-grid">
+            <!-- Left: Cashier & Stock Out Workbench -->
+            <div class="lab-workbench">
+              <div class="workbench-controls">
+                <div class="field-group">
+                  <label for="labStoreSelect" data-i18n="lab_store_label"
+                    >Lokasi Stok Sumber</label
+                  >
+                  <select id="labStoreSelect">
+                    <option value="sejahtera">
+                      Toko Sejahtera Jaya (Bandung · WIB)
+                    </option>
+                    <option value="mekar">
+                      Toko Mekar Sari (Cimahi · WIB)
+                    </option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="labBuyerInput" data-i18n="lab_buyer_label"
+                    >Nama Pembeli (opsional)</label
+                  >
+                  <input
+                    type="text"
+                    id="labBuyerInput"
+                    placeholder="Kosongkan untuk cetak 'Umum'"
+                    maxlength="40"
+                  />
+                </div>
+              </div>
+
+              <div class="catalog-header">
+                <span data-i18n="lab_catalog_title">Daftar Produk Toko</span>
+                <span class="stock-summary-pill">
+                  <span data-i18n="lab_total_store_stock"
+                    >Total stok lokasi:</span
+                  >
+                  <strong id="labStoreTotalStock">1.240</strong>
+                </span>
+              </div>
+
+              <div class="lab-product-list" id="labProductList"></div>
+
+              <div
+                class="lab-validation-banner"
+                id="labErrorBanner"
+                role="alert"
+                hidden
+              ></div>
+
+              <div class="lab-checkout-bar">
+                <div class="checkout-summary">
+                  <small id="labCartMeta">3 item · 6 unit</small>
+                  <strong id="labCartTotal">Rp 226.500</strong>
+                </div>
+                <div class="checkout-actions">
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    id="labSaveTxBtn"
+                    data-i18n="lab_save_btn"
+                  >
+                    Simpan Transaksi &amp; Buat Nota
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live Mutation Log Output -->
+              <div class="mini-mutation-log">
+                <div class="mini-log-head">
+                  <span data-i18n="lab_log_title"
+                    >Log Mutasi Stok Terkini (<code>mutasi_stok</code> ·
+                    Append-Only)</span
+                  >
+                  <span class="badge-immutable" data-i18n="badge_immutable"
+                    >Tidak bisa diedit/dihapus</span
+                  >
+                </div>
+                <div class="mini-log-rows" id="labMutationRows"></div>
+              </div>
+            </div>
+
+            <!-- Right: Authentic ESC/POS Thermal Receipt Inspector -->
+            <div class="lab-printer">
+              <div class="printer-toolbar">
+                <div
+                  class="paper-toggle"
+                  role="group"
+                  aria-label="Pilih lebar kertas termal"
+                >
+                  <button
+                    type="button"
+                    class="paper-btn is-active"
+                    data-paper="32"
+                  >
+                    58mm · 32 Kolom
+                  </button>
+                  <button type="button" class="paper-btn" data-paper="48">
+                    80mm · 48 Kolom
+                  </button>
+                </div>
+
+                <label class="toggle-check">
+                  <input type="checkbox" id="labCopyToggle" />
+                  <span data-i18n="lab_copy_toggle">Cetak Ulang (SALINAN)</span>
+                </label>
+
+                <label class="toggle-check">
+                  <input type="checkbox" id="labPrinterFaultToggle" />
+                  <span data-i18n="lab_fault_toggle"
+                    >Simulasi Printer Terputus</span
+                  >
+                </label>
+              </div>
+
+              <div class="printer-viewport">
+                <div class="printer-status-bar" id="printerStatusBar">
+                  <span
+                    class="status-indicator is-ready"
+                    id="printerStatusDot"
+                  ></span>
+                  <span id="printerStatusText"
+                    >Bluetooth Classic SPP siap · 203 dpi · ASCII/CP437</span
+                  >
+                </div>
+
+                <div class="printer-alert-box" id="printerFaultBox" hidden>
+                  <div>
+                    <strong data-i18n="fault_title"
+                      >Printer tidak terhubung</strong
+                    >
+                    <p data-i18n="fault_desc">
+                      Transaksi tetap aman tersimpan. Sambungkan kembali printer
+                      Bluetooth default atau pilih perangkat lain.
+                    </p>
+                  </div>
+                  <div class="fault-buttons">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-primary"
+                      id="retryPrintBtn"
+                      data-i18n="fault_retry"
+                    >
+                      Coba Lagi
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline"
+                      id="switchPrinterBtn"
+                      data-i18n="fault_switch"
+                    >
+                      Pilih Printer Lain
+                    </button>
+                  </div>
+                </div>
+
+                <div class="receipt-stage">
+                  <div class="thermal-paper" id="labThermalPaper">
+                    <pre class="receipt-pre" id="labReceiptPre"></pre>
+                    <div class="receipt-serrated" aria-hidden="true"></div>
+                  </div>
+                </div>
+
+                <div class="printer-bottom-bar">
+                  <button
+                    type="button"
+                    class="btn btn-accent"
+                    id="triggerPrintBtn"
+                    data-i18n="lab_print_btn"
+                  >
+                    Simulasi Cetak Nota (&lt; 5 dtk)
+                  </button>
+                  <span class="escpos-meta" id="escposMeta"
+                    >32 kol · ESC @ / ESC a / ESC E · 3 feed</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RBAC & AUDIT SECURITY SECTION -->
+      <section class="rbac-section" id="rbac">
+        <div class="container">
+          <div class="section-head is-split">
+            <div>
+              <span class="section-kicker" data-i18n="rbac_kicker"
+                >BAGIAN 2 · KONTROL AKSES SERVER-SIDE (RBAC)</span
+              >
+              <h2 data-i18n="rbac_title">
+                Bukan sekadar menyembunyikan tombol — hak akses ditegakkan di
+                server
+              </h2>
+              <p data-i18n="rbac_subtitle">
+                Setiap request memeriksa peran dari token JWT. Percobaan akun
+                User memanggil endpoint Admin langsung dibalas
+                <code>403 Forbidden</code> dan dicatat permanen di
+                <code>log_audit</code>.
+              </p>
+            </div>
+
+            <div
+              class="role-switcher"
+              role="group"
+              aria-label="Simulasi peran pengguna"
+            >
+              <button
+                type="button"
+                class="role-btn is-active"
+                data-role="admin"
+              >
+                <span class="role-dot is-admin"></span>
+                <span data-i18n="role_admin">Mode Admin</span>
+              </button>
+              <button type="button" class="role-btn" data-role="user">
+                <span class="role-dot is-user"></span>
+                <span data-i18n="role_user">Mode User (Staf/Sales)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="rbac-layout">
+            <!-- Interactive Matrix Table -->
+            <div class="rbac-table-wrap">
+              <table class="rbac-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="th_function">Fungsi Sistem</th>
+                    <th>Admin</th>
+                    <th>User (Staf)</th>
+                    <th data-i18n="th_test">Uji Endpoint</th>
+                  </tr>
+                </thead>
+                <tbody id="rbacTableBody"></tbody>
+              </table>
+            </div>
+
+            <!-- Live Server Policy & Audit Stream -->
+            <aside class="audit-console" aria-live="polite">
+              <div class="console-header">
+                <div>
+                  <span class="console-badge" id="activeRoleBadge"
+                    >ROLE TOKEN: admin</span
+                  >
+                  <h3 data-i18n="audit_console_title">
+                    Simulasi Respon Server &amp; <code>log_audit</code>
+                  </h3>
+                </div>
+                <span class="console-lock" data-i18n="audit_immutable"
+                  >Append-Only</span
+                >
+              </div>
+
+              <div class="endpoint-response" id="endpointResponseBox">
+                <span class="http-code is-200">200 OK</span>
+                <p id="endpointResponseText" data-i18n="audit_default_msg">
+                  Klik tombol "Uji" di samping fungsi tabel untuk melihat
+                  bagaimana server menegakkan hak akses token Admin vs User.
+                </p>
+              </div>
+
+              <div class="audit-stream" id="auditStreamList"></div>
+
+              <div class="rbac-rules-foot">
+                <strong data-i18n="rbac_rules_title"
+                  >Aturan Penegakan Wajib:</strong
+                >
+                <ul>
+                  <li data-i18n="rbac_rule_1">
+                    Satu akun memiliki tepat satu peran; ubah peran hanya oleh
+                    Admin.
+                  </li>
+                  <li data-i18n="rbac_rule_2">
+                    Minimal satu Admin aktif harus ada; Admin terakhir tak bisa
+                    dinonaktifkan.
+                  </li>
+                  <li data-i18n="rbac_rule_3">
+                    Menonaktifkan User langsung mencabut refresh token dan
+                    mengakhiri sesi.
+                  </li>
+                </ul>
+              </div>
+            </aside>
+          </div>
+
+          <!-- 3 Critical User Flows (Section 4) -->
+          <div class="flows-strip">
+            <div class="flows-head">
+              <h3 data-i18n="flows_title">
+                Tiga Alur Kerja Kritis &amp; Titik Validasi
+              </h3>
+              <span data-i18n="flows_sub">Sesuai Bagian 4 PRD</span>
+            </div>
+            <div class="flows-grid">
+              <article class="flow-card">
+                <span class="flow-num">4.1</span>
+                <h4 data-i18n="flow_1_title">Restock oleh Admin</h4>
+                <p data-i18n="flow_1_desc">
+                  Wajib online agar stok pusat tidak bercabang. Semua baris
+                  produk disimpan secara atomik atau ditolak seluruhnya;
+                  idempoten via UUID batch.
+                </p>
+                <span class="flow-result" data-i18n="flow_1_res"
+                  >Hasil: entri MASUK per produk</span
+                >
+              </article>
+
+              <article class="flow-card">
+                <span class="flow-num">4.2</span>
+                <h4 data-i18n="flow_2_title">Update Stok Keluar di Toko</h4>
+                <p data-i18n="flow_2_desc">
+                  Validasi <code>stok &gt;= jumlah</code> berjalan instan di HP
+                  lalu diulang secara atomik bersyarat di server agar dua
+                  petugas bersamaan tidak membuat stok negatif.
+                </p>
+                <span class="flow-result" data-i18n="flow_2_res"
+                  >Hasil: entri KELUAR + nama petugas</span
+                >
+              </article>
+
+              <article class="flow-card">
+                <span class="flow-num">4.3</span>
+                <h4 data-i18n="flow_3_title">Penjualan &amp; Cetak Nota</h4>
+                <p data-i18n="flow_3_desc">
+                  Stok dikurangi saat transaksi disimpan sebelum proses cetak
+                  dimulai. Jika printer Bluetooth gagal, transaksi tetap aman
+                  dan dapat dicetak ulang.
+                </p>
+                <span class="flow-result" data-i18n="flow_3_res"
+                  >Hasil: entri JUAL + nomor nota unik</span
+                >
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- REAL-TIME SYNC & SECURITY SECTION -->
+      <section class="offline-section" id="offline">
+        <div class="container">
+          <div class="offline-copy">
+            <span class="section-kicker is-light"
+              >BAGIAN 6 · SINKRONISASI REAL-TIME &amp; KEAMANAN DATA</span
+            >
+            <h2>
+              Pencatatan stok real-time lintas perangkat dengan audit permanen
+            </h2>
+            <p>
+              Setiap penjualan setoran dan stok masuk langsung divalidasi secara
+              atomik di server agar saldo stok setiap toko selalu akurat tanpa
+              selisih.
+            </p>
+
+            <div class="nfr-grid">
+              <div class="nfr-card">
+                <strong>Validasi Atomik Server</strong>
+                <p>
+                  Setiap transaksi langsung memeriksa saldo stok terkini di
+                  server sehingga stok tidak pernah menjadi negatif.
+                </p>
+              </div>
+              <div class="nfr-card">
+                <strong>Buku Besar Mutasi Permanen</strong>
+                <p>
+                  Semua mutasi <code>MASUK</code> dan
+                  <code>TERJUAL</code> tercatat append-only lengkap dengan stok
+                  awal, perubahan, dan stok akhir.
+                </p>
+              </div>
+              <div class="nfr-card">
+                <strong data-i18n="nfr_3_t">Push WebSocket + Fallback</strong>
+                <p data-i18n="nfr_3_d">
+                  Update antar perangkat ≤ 5 detik via SSE, otomatis beralih ke
+                  polling 30 detik bila sambungan terputus.
+                </p>
+              </div>
+              <div class="nfr-card">
+                <strong data-i18n="nfr_4_t">Keamanan Sesi &amp; Hash</strong>
+                <p data-i18n="nfr_4_d">
+                  TLS 1.2+, password tersimpan dengan hash aman, batas 5x gagal
+                  login / 15 menit, dan kunci layar otomatis 10 menit.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FIVE CORE FEATURES (F1-F5) + DATA SCHEMA + BENCHMARKS -->
+      <section class="features-section" id="fitur">
+        <div class="container">
+          <div class="section-head">
+            <span class="section-kicker" data-i18n="feat_kicker"
+              >BAGIAN 3 &amp; 7 · SPESIFIKASI MVP &amp; MODEL DATA</span
+            >
+            <h2 data-i18n="feat_title">
+              Lima fitur terfokus dengan integritas relasional penuh
+            </h2>
+          </div>
+
+          <div class="features-bento">
+            <article class="feat-card">
+              <div class="feat-top">
+                <span class="feat-code">F1</span>
+                <span class="feat-role is-admin">Admin Only</span>
+              </div>
+              <h3 data-i18n="f1_title">Manajemen Toko &amp; Wilayah</h3>
+              <p data-i18n="f1_desc">
+                Tambah, edit, nonaktifkan, dan aktifkan kembali toko mitra
+                terdaftar. Nama toko unik per wilayah, kontak PIC
+                ternormalisasi, plus cek versi data saat dua Admin mengedit
+                bersamaan.
+              </p>
+            </article>
+
+            <article class="feat-card">
+              <div class="feat-top">
+                <span class="feat-code">F2</span>
+                <span class="feat-role is-admin">Admin Only</span>
+              </div>
+              <h3 data-i18n="f2_title">Manajemen Stok Masuk</h3>
+              <p data-i18n="f2_desc">
+                Restock banyak produk sekaligus dalam satu transaksi atomik ke
+                toko terdaftar. Dilengkapi ringkasan konfirmasi, pencegahan
+                salah ketik kuantitas &gt;100.000, dan idempotensi UUID.
+              </p>
+            </article>
+
+            <article class="feat-card">
+              <div class="feat-top">
+                <span class="feat-code">F3</span>
+                <span class="feat-role is-both">User &amp; Admin</span>
+              </div>
+              <h3 data-i18n="f3_title">Cek Stok &amp; Stok Keluar</h3>
+              <p data-i18n="f3_desc">
+                Cari produk berdasarkan nama atau kode SKU, lihat penanda stok
+                0, dan catat stok keluar dengan penolakan instan bila melebihi
+                sisa stok saat ini.
+              </p>
+            </article>
+
+            <article class="feat-card">
+              <div class="feat-top">
+                <span class="feat-code">F4</span>
+                <span class="feat-role is-both">User &amp; Admin</span>
+              </div>
+              <h3 data-i18n="f4_title">Penjualan ke Individu</h3>
+              <p data-i18n="f4_desc">
+                Hitung subtotal otomatis, gabungkan produk duplikat, simpan
+                harga satuan permanen di baris transaksi, dan simpan draf
+                keranjang lokal hingga 24 jam bila aplikasi tertutup.
+              </p>
+            </article>
+
+            <article class="feat-card is-wide">
+              <div class="feat-top">
+                <span class="feat-code">F5</span>
+                <span class="feat-role is-both">Bluetooth 58mm / 80mm</span>
+              </div>
+              <h3 data-i18n="f5_title">
+                Cetak Nota Termal &amp; Cetak Ulang Terkontrol
+              </h3>
+              <p data-i18n="f5_desc">
+                Mendukung printer SPP (RFCOMM), pemformatan rata-kanan rupiah
+                tanpa kata terpotong, penggantian karakter non-ASCII, tombol
+                Cetak Uji, serta penanda <code>*** SALINAN ***</code> dengan
+                timestamp stok historis saat dicetak ulang.
+              </p>
+            </article>
+          </div>
+
+          <!-- Technical Benchmarks & 7 Core Tables -->
+          <div class="tech-spec-strip">
+            <div class="spec-panel">
+              <h3 data-i18n="spec_perf_title">
+                Target Performa &amp; Kapasitas Awal
+              </h3>
+              <ul class="spec-list">
+                <li>
+                  <span data-i18n="spec_p1_k"
+                    >Buka daftar toko (cache lokal)</span
+                  ><strong data-i18n="spec_p1_v">&lt; 1 detik</strong>
+                </li>
+                <li>
+                  <span data-i18n="spec_p2_k"
+                    >Muat stok toko (hingga 500 produk)</span
+                  ><strong data-i18n="spec_p2_v"
+                    >&lt; 2 dtk online / &lt; 1 dtk cache</strong
+                  >
+                </li>
+                <li>
+                  <span data-i18n="spec_p3_k">Simpan transaksi jaringan 3G</span
+                  ><strong data-i18n="spec_p3_v">&lt; 2 detik</strong>
+                </li>
+                <li>
+                  <span data-i18n="spec_p4_k"
+                    >Kapasitas awal &amp; uptime server</span
+                  ><strong data-i18n="spec_p4_v"
+                    >200 toko · 2.000 produk · 99,5%</strong
+                  >
+                </li>
+                <li>
+                  <span data-i18n="spec_p5_k"
+                    >Target perangkat &amp; ergonomi lapangan</span
+                  ><strong>Android 8.0+ · RAM 2 GB · 48 dp</strong>
+                </li>
+              </ul>
+            </div>
+
+            <div class="spec-panel">
+              <h3 data-i18n="spec_schema_title">
+                7 Entitas Inti Relasional (PostgreSQL + UUID)
+              </h3>
+              <div class="schema-pills">
+                <div class="schema-chip">
+                  <code>pengguna</code
+                  ><span data-i18n="sch_1"
+                    >admin / user · sesi dicabut instan</span
+                  >
+                </div>
+                <div class="schema-chip">
+                  <code>toko &amp; wilayah</code
+                  ><span data-i18n="sch_2">toko terdaftar · zona waktu</span>
+                </div>
+                <div class="schema-chip">
+                  <code>produk</code
+                  ><span data-i18n="sch_3">SKU unik · harga bulat rupiah</span>
+                </div>
+                <div class="schema-chip">
+                  <code>stok</code
+                  ><span data-i18n="sch_4">CHECK jumlah ≥ 0 · kolom versi</span>
+                </div>
+                <div class="schema-chip">
+                  <code>transaksi &amp; item</code
+                  ><span data-i18n="sch_5"
+                    >salinan harga historis · nomor nota</span
+                  >
+                </div>
+                <div class="schema-chip">
+                  <code>mutasi_stok</code
+                  ><span data-i18n="sch_6"
+                    >append-only · masuk / keluar / jual</span
+                  >
+                </div>
+                <div class="schema-chip">
+                  <code>log_audit</code
+                  ><span data-i18n="sch_7"
+                    >append-only · nilai lama &amp; baru JSON</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROADMAP & SUCCESS METRICS -->
+      <section class="roadmap-section" id="roadmap">
+        <div class="container">
+          <div class="section-head">
+            <span class="section-kicker" data-i18n="road_kicker"
+              >BAGIAN 8 · PRIORITAS PENGEMBANGAN &amp; TARGET KEBERHASILAN</span
+            >
+            <h2 data-i18n="road_title">
+              Rilis bertahap mulai dari MVP teruji di 3–5 toko pilot
+            </h2>
+          </div>
+
+          <div class="roadmap-grid">
+            <div class="road-col is-mvp">
+              <div class="road-head">
+                <span class="phase-badge">Fase 1 · MVP</span>
+                <h3 data-i18n="mvp_title">
+                  Fondasi Kontrol &amp; Transaksi Lapangan
+                </h3>
+              </div>
+              <ul>
+                <li data-i18n="mvp_1">
+                  Login &amp; RBAC server-side (Admin vs User)
+                </li>
+                <li data-i18n="mvp_2">Manajemen toko &amp; wilayah (F1)</li>
+                <li data-i18n="mvp_3">
+                  Master produk, harga &amp; stok masuk atomik (F2)
+                </li>
+                <li data-i18n="mvp_4">
+                  Stok real-time &amp; stok keluar tervalidasi (F3)
+                </li>
+                <li data-i18n="mvp_5">
+                  Penjualan individu &amp; cetak nota 58/80mm (F4–F5)
+                </li>
+                <li data-i18n="mvp_6">
+                  Mode offline, antrean konflik &amp; log append-only
+                </li>
+              </ul>
+            </div>
+
+            <div class="road-col">
+              <div class="road-head">
+                <span class="phase-badge is-p2">Fase 2</span>
+                <h3 data-i18n="p2_title">
+                  Rekonsiliasi &amp; Otomasi Operasional
+                </h3>
+              </div>
+              <ul>
+                <li data-i18n="p2_1">
+                  Koreksi stok &amp; stock opname resmi oleh Admin
+                </li>
+                <li data-i18n="p2_2">
+                  Pembatalan (void) &amp; retur transaksi lintas hari
+                </li>
+                <li data-i18n="p2_3">
+                  Ekspor laporan penjualan &amp; stok (CSV / PDF)
+                </li>
+                <li data-i18n="p2_4">
+                  Notifikasi stok minimum &amp; transfer antartoko
+                </li>
+                <li data-i18n="p2_5">
+                  Logo bitmap nota, printer BLE, scan barcode &amp; impor CSV
+                </li>
+              </ul>
+            </div>
+
+            <div class="road-col">
+              <div class="road-head">
+                <span class="phase-badge is-p3">Fase 3</span>
+                <h3 data-i18n="p3_title">
+                  Pembayaran Digital &amp; Multi-Platform
+                </h3>
+              </div>
+              <ul>
+                <li data-i18n="p3_1">
+                  Integrasi pembayaran digital (QRIS) &amp; multi-metode
+                </li>
+                <li data-i18n="p3_2">
+                  Aplikasi iOS (bergantung dukungan printer Bluetooth)
+                </li>
+                <li data-i18n="p3_3">
+                  Kebijakan retensi data log minimal 2 tahun
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="kpi-bar">
+            <div class="kpi-item">
+              <strong>≥ 98%</strong>
+              <span data-i18n="kpi_1"
+                >Akurasi stok sistem vs fisik saat opname bulanan</span
+              >
+            </div>
+            <div class="kpi-item">
+              <strong>≥ 80%</strong>
+              <span data-i18n="kpi_2"
+                >Toko aktif bertransaksi dalam 60 hari pasca rilis</span
+              >
+            </div>
+            <div class="kpi-item">
+              <strong>≤ 60 dtk</strong>
+              <span data-i18n="kpi_3"
+                >Median catat penjualan 3 produk sampai simpan</span
+              >
+            </div>
+            <div class="kpi-item">
+              <strong>≥ 99%</strong>
+              <span data-i18n="kpi_4"
+                >Transaksi offline tersinkron dalam 5 menit saat online</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PILOT READINESS & INQUIRY CTA -->
+      <section class="pilot-section" id="pilot">
+        <div class="container">
+          <div class="pilot-card">
+            <div class="pilot-info">
+              <span class="section-kicker" data-i18n="pilot_kicker"
+                >PILOT IMPLEMENTASI (3–5 TOKO)</span
+              >
+              <h2 data-i18n="pilot_title">
+                Siap mengunci baseline akurasi stok di toko mitra Anda?
+              </h2>
+              <p data-i18n="pilot_desc">
+                Berdasarkan panduan PRD StokKu, peluncuran dimulai dengan uji
+                coba di 3–5 toko bersama perangkat printer termal 58mm/80mm yang
+                dipakai tim lapangan untuk memverifikasi metrik akurasi sebelum
+                skala penuh ke 200 toko.
+              </p>
+              <div class="open-questions-box">
+                <strong data-i18n="open_q_title"
+                  >Hal yang dikonfirmasi sebelum desain final:</strong
+                >
+                <ul>
+                  <li data-i18n="open_q_1">
+                    Model printer termal Bluetooth &amp; lebar kertas utama
+                    (58mm / 80mm)
+                  </li>
+                  <li data-i18n="open_q_2">
+                    Cakupan lihat stok User (semua toko aktif vs toko penugasan)
+                  </li>
+                  <li data-i18n="open_q_3">
+                    Kebutuhan kolom uang diterima &amp; kembalian pada nota
+                    tunai
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <form class="pilot-form" id="pilotForm" novalidate>
+              <h3 data-i18n="form_title">Buat Ringkasan Rencana Pilot</h3>
+              <div class="field-group">
+                <label for="pilotCompany" data-i18n="form_company"
+                  >Nama Usaha / Distributor</label
+                >
+                <input type="text" id="pilotCompany" required />
+              </div>
+              <div class="form-row-2">
+                <div class="field-group">
+                  <label for="pilotStores" data-i18n="form_stores"
+                    >Jumlah Toko Pilot</label
+                  >
+                  <input
+                    type="number"
+                    id="pilotStores"
+                    min="1"
+                    max="200"
+                    value="5"
+                    required
+                  />
+                </div>
+                <div class="field-group">
+                  <label for="pilotPaper" data-i18n="form_paper"
+                    >Lebar Kertas Nota</label
+                  >
+                  <select id="pilotPaper">
+                    <option value="58mm (32 kolom)">58mm (32 kolom)</option>
+                    <option value="80mm (48 kolom)">80mm (48 kolom)</option>
+                    <option value="Campuran 58mm &amp; 80mm">
+                      Campuran 58mm &amp; 80mm
+                    </option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="pilotPhone" data-i18n="form_contact"
+                  >Kontak PIC / WhatsApp</label
+                >
+                <input type="tel" id="pilotPhone" required />
+              </div>
+              <button
+                type="submit"
+                class="btn btn-primary btn-block"
+                data-i18n="form_submit"
+              >
+                Hasilkan Checklist Kesiapan Pilot
+              </button>
+              <div class="pilot-result" id="pilotResult" hidden></div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <strong>StokKu</strong>
+          <span data-i18n="footer_sub"
+            >Disusun dari PRD StokKu — Aplikasi Manajemen Stok dan Penjualan (8
+            Des 2026)</span
+          >
+        </div>
+        <div class="footer-links">
+          <a href="#demo-lab" data-i18n="nav_demo">Simulasi Nota</a>
+          <a href="#rbac" data-i18n="nav_rbac">Kontrol Akses</a>
+          <a href="#offline" data-i18n="nav_offline">Keamanan &amp; Sync</a>
+          <a href="#fitur" data-i18n="nav_features">Fitur F1–F5</a>
+          <a href="#roadmap" data-i18n="nav_roadmap">Roadmap</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="ui-select.js?v=20261210a"></script>
+    <script src="app.js?v=20261210a"></script>
+  </body>
+</html>

@@ -1,0 +1,2903 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Control Center — StokKu Manajemen Stok &amp; Penjualan</title>
+    <meta
+      name="description"
+      content="Halaman Dashboard Admin StokKu: kontrol master toko &amp; wilayah, manajemen akun &amp; RBAC, input stok masuk, master produk, mutasi stok akurat, audit integritas, dan pengaturan header nota termal."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="admin.css?v=20261213c" />
+    <link rel="stylesheet" href="ui-breadcrumb.css?v=20261210n" />
+    <link rel="stylesheet" href="ui-chart.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-dropdown-menu.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-forgot-password.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-login.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-select.css?v=20261210n" />
+    <link rel="stylesheet" href="ui-table.css?v=20261210n" />
+    <link rel="stylesheet" href="ui-toast.css?v=20261215a" />
+  </head>
+  <body>
+    <a class="skip-link" href="#adminMain">Langsung ke konten utama</a>
+
+    <!-- ADMIN LOGIN GATE (SHADCN LOGIN-01) -->
+    <main class="auth-screen ui-login-screen" id="adminLoginScreen">
+      <div class="ui-login-container">
+        <div class="ui-login-stack">
+          <section
+            class="ui-login-card"
+            data-slot="card"
+            aria-labelledby="adminLoginTitle"
+          >
+            <div data-slot="card-header">
+              <div class="ui-login-brand">
+                <span class="ui-login-brand-mark" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                    <rect width="28" height="28" rx="7" fill="#1D4ED8" />
+                    <path
+                      d="M7.5 9.5L14 6L20.5 9.5V16.5L14 20L7.5 16.5V9.5Z"
+                      stroke="#FFFFFF"
+                      stroke-width="1.75"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d="M7.5 9.5L14 13L20.5 9.5"
+                      stroke="#FFFFFF"
+                      stroke-width="1.5"
+                      stroke-linejoin="round"
+                    />
+                    <path d="M14 13V20" stroke="#FFFFFF" stroke-width="1.5" />
+                    <path
+                      d="M10.5 22.5H17.5"
+                      stroke="#38BDF8"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </span>
+                <span class="ui-login-brand-name">StokKu Admin</span>
+                <span class="ui-login-role-pill">Administrator</span>
+              </div>
+              <h1 id="adminLoginTitle" data-slot="card-title">
+                Masuk ke Akun Admin
+              </h1>
+              <p data-slot="card-description">
+                Masukkan username dan password akun Admin yang valid untuk
+                mengakses Control Center.
+              </p>
+            </div>
+
+            <div data-slot="card-content">
+              <form id="adminLoginForm" novalidate>
+                <div data-slot="field-group">
+                  <div data-slot="field" id="adminUsernameField">
+                    <label for="adminLoginUsername" data-slot="field-label"
+                      >Username Admin</label
+                    >
+                    <input
+                      type="text"
+                      id="adminLoginUsername"
+                      data-slot="input"
+                      placeholder="admin@email.com"
+                      required
+                      autocomplete="username"
+                    />
+                  </div>
+
+                  <div data-slot="field" id="adminPasswordField">
+                    <div class="ui-field-header">
+                      <label for="adminLoginPassword" data-slot="field-label"
+                        >Password Admin</label
+                      >
+                      <button
+                        type="button"
+                        class="ui-login-forgot-link"
+                        id="adminForgotPasswordBtn"
+                      >
+                        Lupa Password Admin?
+                      </button>
+                    </div>
+                    <input
+                      type="password"
+                      id="adminLoginPassword"
+                      data-slot="input"
+                      required
+                      autocomplete="current-password"
+                      placeholder="••••••••"
+                    />
+                  </div>
+
+                  <div
+                    role="alert"
+                    data-slot="field-error"
+                    id="adminLoginError"
+                    hidden
+                  ></div>
+
+                  <div data-slot="field" class="ui-field-actions">
+                    <button
+                      type="submit"
+                      data-slot="button"
+                      class="ui-login-btn-primary"
+                      id="adminLoginBtn"
+                    >
+                      Masuk ke Dashboard Admin
+                    </button>
+                    <a href="/" data-slot="button" class="ui-login-btn-outline"
+                      >← Masuk sebagai Sales</a
+                    >
+                    <p data-slot="field-description">
+                      Gunakan akun Sales untuk input transaksi &amp; cetak nota
+                      lapangan.
+                    </p>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <div
+      class="admin-shell"
+      data-sidebar-state="expanded"
+      id="adminShell"
+      hidden
+    >
+      <!-- SIDEBAR-07: COLLAPSIBLE ICON RAIL + WORKSPACE SWITCHER + NAV GROUPS + NAV USER -->
+      <aside
+        class="sidebar"
+        id="sidebar"
+        data-collapsible="icon"
+        aria-label="Navigasi Admin StokKu"
+      >
+        <div class="sidebar-header">
+          <div class="team-switcher" id="teamSwitcher">
+            <button
+              type="button"
+              class="team-switcher-btn"
+              id="teamSwitcherBtn"
+              aria-expanded="false"
+              aria-haspopup="menu"
+              title="Beralih Workspace"
+            >
+              <span class="team-logo" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 28 28" fill="none">
+                  <path
+                    d="M7.5 9.5L14 6L20.5 9.5V16.5L14 20L7.5 16.5V9.5Z"
+                    stroke="#FFFFFF"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M7.5 9.5L14 13L20.5 9.5"
+                    stroke="#38BDF8"
+                    stroke-width="1.75"
+                    stroke-linejoin="round"
+                  />
+                  <path d="M14 13V20" stroke="#38BDF8" stroke-width="1.75" />
+                </svg>
+              </span>
+              <span class="team-meta">
+                <strong>StokKu Enterprise</strong>
+                <small>Admin Control Center</small>
+              </span>
+              <svg
+                class="chevrons-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m7 15 5 5 5-5" />
+                <path d="m7 9 5-5 5 5" />
+              </svg>
+            </button>
+            <div
+              class="shadcn-popover team-menu"
+              id="teamSwitcherMenu"
+              role="menu"
+              hidden
+            >
+              <div class="popover-label">Workspace StokKu</div>
+              <button
+                type="button"
+                class="popover-item is-selected"
+                data-jump="overview"
+                role="menuitem"
+              >
+                <span>Admin Control Center</span>
+                <span
+                  class="mono"
+                  style="font-size: 0.7rem; color: var(--ink-muted)"
+                  >Aktif</span
+                >
+              </button>
+              <a href="/" class="popover-item" role="menuitem">
+                <span>Dashboard Sales POS</span>
+                <span
+                  class="mono"
+                  style="font-size: 0.7rem; color: var(--ink-muted)"
+                  >→</span
+                >
+              </a>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="sidebar-close"
+            id="sidebarCloseBtn"
+            aria-label="Tutup menu"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="sidebar-content">
+          <nav class="sidebar-nav" id="adminNav">
+            <div class="sidebar-group">
+              <button
+                type="button"
+                class="sidebar-group-toggle"
+                data-toggle-group
+                aria-expanded="true"
+              >
+                <span>Operasional &amp; Master</span>
+                <svg
+                  class="group-chevron"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <div class="sidebar-group-items">
+                <button
+                  type="button"
+                  class="nav-item is-active"
+                  data-view="overview"
+                  data-tooltip="Ringkasan"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect width="7" height="9" x="3" y="3" rx="1" />
+                      <rect width="7" height="5" x="14" y="3" rx="1" />
+                      <rect width="7" height="9" x="14" y="12" rx="1" />
+                      <rect width="7" height="5" x="3" y="16" rx="1" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Ringkasan</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="stores"
+                  data-tooltip="Toko &amp; Wilayah"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"
+                      />
+                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                      <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+                      <path d="M2 7h20" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Toko &amp; Wilayah</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="restock"
+                  data-tooltip="Stok Masuk (Restock)"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M16 16h6" />
+                      <path d="M19 13v6" />
+                      <path
+                        d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"
+                      />
+                      <path d="m7.5 4.27 9 5.15" />
+                      <polyline points="3.29 7 12 12 20.71 7" />
+                      <line x1="12" x2="12" y1="22" y2="12" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Stok Masuk (Restock)</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="products"
+                  data-tooltip="Master Produk &amp; Harga"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+                      />
+                      <path d="m3.3 7 8.7 5 8.7-5" />
+                      <path d="M12 22V12" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Master Produk &amp; Harga</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="sidebar-group">
+              <button
+                type="button"
+                class="sidebar-group-toggle"
+                data-toggle-group
+                aria-expanded="true"
+              >
+                <span>Kontrol &amp; Audit</span>
+                <svg
+                  class="group-chevron"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <div class="sidebar-group-items">
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="users"
+                  data-tooltip="Akun User &amp; RBAC"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Akun User &amp; RBAC</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="transactions"
+                  data-tooltip="Transaksi &amp; Setoran"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"
+                      />
+                      <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" />
+                      <path d="M12 17.5v-11" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Transaksi &amp; Setoran</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="audit"
+                  data-tooltip="Mutasi Stok &amp; Audit"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+                      />
+                      <path d="m9 12 2 2 4-4" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Mutasi Stok &amp; Audit</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="settings"
+                  data-tooltip="Profil Usaha &amp; Nota"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                      />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Profil Usaha &amp; Nota</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <button
+            type="button"
+            class="nav-user-btn"
+            id="navUserBtn"
+            aria-expanded="false"
+            aria-haspopup="menu"
+          >
+            <span class="avatar ui-avatar" data-slot="avatar" id="adminAvatar"
+              >AD</span
+            >
+            <span class="nav-user-meta">
+              <strong id="adminDisplayName">-</strong>
+              <small id="adminDisplaySub">@- · Sesi Admin</small>
+            </span>
+            <svg
+              class="chevrons-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m7 15 5 5 5-5" />
+              <path d="m7 9 5-5 5 5" />
+            </svg>
+          </button>
+          <div
+            class="shadcn-popover user-menu ui-dropdown-content"
+            id="navUserMenu"
+            data-slot="dropdown-menu-content"
+            data-side="top"
+            data-align="start"
+            role="menu"
+            hidden
+          >
+            <div class="ui-dropdown-header">
+              <div class="ui-dropdown-header-meta">
+                <strong id="navMenuAdminName">-</strong>
+                <small id="navMenuAdminSub">@-</small>
+              </div>
+              <span class="badge-token" id="sessionTokenBadge">ADMIN</span>
+            </div>
+            <div
+              class="ui-dropdown-separator"
+              data-slot="dropdown-menu-separator"
+              role="separator"
+            ></div>
+            <div
+              class="ui-dropdown-group"
+              data-slot="dropdown-menu-group"
+              role="group"
+            >
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                data-jump="settings"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"
+                  />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+                <span class="ui-dropdown-item-label"
+                  >Akun &amp; Pengaturan</span
+                >
+              </button>
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                data-jump="transactions"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="20" height="14" x="2" y="5" rx="2" />
+                  <line x1="2" x2="22" y1="10" y2="10" />
+                </svg>
+                <span class="ui-dropdown-item-label"
+                  >Transaksi &amp; Setoran</span
+                >
+              </button>
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                id="adminProfileNotifyNavBtn"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
+                <span class="ui-dropdown-item-label">Notifikasi Admin</span>
+                <span
+                  class="ui-dropdown-item-badge is-alert"
+                  id="adminNavBellBadge"
+                  hidden
+                  >0</span
+                >
+              </button>
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                id="adminNavLockBtn"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span class="ui-dropdown-item-label">Kunci Layar Admin</span>
+              </button>
+            </div>
+            <div
+              class="ui-dropdown-separator"
+              data-slot="dropdown-menu-separator"
+              role="separator"
+            ></div>
+            <div
+              class="ui-dropdown-group"
+              data-slot="dropdown-menu-group"
+              role="group"
+            >
+              <a
+                href="/"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m16 3 4 4-4 4" />
+                  <path d="M20 7H4" />
+                  <path d="m8 21-4-4 4-4" />
+                  <path d="M4 17h16" />
+                </svg>
+                <span class="ui-dropdown-item-label"
+                  >Buka Dashboard Sales (POS) →</span
+                >
+              </a>
+            </div>
+            <div
+              class="ui-dropdown-separator"
+              data-slot="dropdown-menu-separator"
+              role="separator"
+            ></div>
+            <div
+              class="ui-dropdown-group"
+              data-slot="dropdown-menu-group"
+              role="group"
+            >
+              <button
+                type="button"
+                class="ui-dropdown-item is-destructive"
+                data-slot="dropdown-menu-item"
+                id="adminLogoutBtn"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" x2="9" y1="12" y2="12" />
+                </svg>
+                <span class="ui-dropdown-item-label"
+                  >Keluar (Logout Admin)</span
+                >
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+      <!-- MAIN SHELL (SidebarInset) -->
+      <div class="admin-main-wrap">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              type="button"
+              class="sidebar-trigger"
+              id="sidebarTriggerBtn"
+              aria-label="Toggle Sidebar"
+              title="Toggle Sidebar (Ctrl+B)"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M9 3v18" />
+              </svg>
+            </button>
+            <span class="topbar-sep" aria-hidden="true"></span>
+            <div class="topbar-breadcrumb-wrap">
+              <nav
+                class="ui-breadcrumb"
+                id="adminBreadcrumbNav"
+                aria-label="breadcrumb"
+                data-slot="breadcrumb"
+              >
+                <ol class="ui-breadcrumb-list" data-slot="breadcrumb-list">
+                  <li class="ui-breadcrumb-item" data-slot="breadcrumb-item">
+                    <button
+                      type="button"
+                      class="ui-breadcrumb-link"
+                      id="breadcrumbHomeBtn"
+                      data-slot="breadcrumb-link"
+                    >
+                      StokKu Admin
+                    </button>
+                  </li>
+                  <li
+                    class="ui-breadcrumb-separator"
+                    role="presentation"
+                    aria-hidden="true"
+                    data-slot="breadcrumb-separator"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </li>
+                  <li class="ui-breadcrumb-item" data-slot="breadcrumb-item">
+                    <span
+                      class="ui-breadcrumb-page"
+                      id="breadcrumbCurrentPage"
+                      role="link"
+                      aria-disabled="true"
+                      aria-current="page"
+                      data-slot="breadcrumb-page"
+                      >Ringkasan Eksekutif Admin</span
+                    >
+                  </li>
+                </ol>
+              </nav>
+              <h1 class="sr-only" id="pageTitle">Ringkasan Eksekutif Admin</h1>
+              <p class="page-subtitle" id="pageSubtitle">
+                Kontrol sumber kebenaran stok, metrik pilot &amp; keamanan
+                server-side
+              </p>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <div class="sync-status-text">
+              <span>Sinkronisasi:</span>
+              <strong id="lastSyncTime">--:--:--</strong>
+            </div>
+            <div
+              class="conn-pill is-online"
+              id="connStatusPill"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="conn-dot"></span>
+              <span id="connLabel">Online · API &amp; SSE Aktif</span>
+            </div>
+            <div id="topbarProfileMount" class="topbar-profile-mount"></div>
+          </div>
+        </header>
+
+        <div
+          class="toast-region ui-toaster"
+          id="toastRegion"
+          data-slot="toast-viewport"
+          aria-live="polite"
+          aria-label="Notifikasi"
+        ></div>
+
+        <!-- MAIN ADMIN WORKSPACE -->
+        <main class="admin-content" id="adminMain">
+          <!-- VIEW 1: EXECUTIVE OVERVIEW & PILOT METRICS -->
+          <section class="admin-view is-active" id="view-overview">
+            <div class="kpi-grid">
+              <article class="kpi-card">
+                <span class="kpi-label">Total Stok Semua Toko</span>
+                <strong class="kpi-value" id="kpiTotalUnits">0</strong>
+                <span class="kpi-foot" id="kpiLocationBreakdown"
+                  >0 toko aktif</span
+                >
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Estimasi Nilai Inventori</span>
+                <strong class="kpi-value" id="kpiInventoryValue">Rp 0</strong>
+                <span class="kpi-foot" id="kpiProductCount"
+                  >0 SKU produk aktif</span
+                >
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Omzet Penjualan Tercatat</span>
+                <strong class="kpi-value" id="kpiTotalSales">Rp 0</strong>
+                <span class="kpi-foot" id="kpiTxCount"
+                  >0 transaksi semua lokasi</span
+                >
+              </article>
+              <article class="kpi-card is-alert">
+                <span class="kpi-label">Perlu Tindakan Admin</span>
+                <strong class="kpi-value" id="kpiNeedsAction">0</strong>
+                <span class="kpi-foot" id="kpiActionFoot"
+                  >0 konflik · 0 stok &le; 2 · 0 akses 403</span
+                >
+              </article>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Peringatan Stok Menipis (&le; 2)</h2>
+                  <p>
+                    SKU bersisa 1&ndash;2 unit di toko terdaftar aktif yang
+                    perlu restock (stok 0 tidak dinotifikasikan)
+                  </p>
+                </div>
+              </div>
+              <div id="actionNeededList" class="action-list"></div>
+            </div>
+
+            <div id="adminOverviewChartMount"></div>
+
+            <!-- Store Health Table -->
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Status Stok per Toko</h2>
+                  <p>
+                    Seluruh toko terdaftar beserta total unit stok &amp; nilai
+                  </p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Nama Lokasi</th>
+                      <th>Tipe</th>
+                      <th>Wilayah</th>
+                      <th>PIC &amp; Kontak</th>
+                      <th>Status</th>
+                      <th>Total Unit</th>
+                      <th>Nilai Stok</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overviewLocationBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 2: STORES & REGIONS (F1 & 7.3) -->
+          <section class="admin-view" id="view-stores">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Manajemen Toko Terdaftar</h2>
+                  <p>
+                    Nama toko unik per wilayah · Nonaktifkan untuk simpan
+                    riwayat atau Hapus jika belum bertransaksi
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  id="openAddStoreBtn"
+                >
+                  + Tambah Toko Baru
+                </button>
+              </div>
+
+              <div class="filter-bar">
+                <input
+                  type="search"
+                  id="storeSearchInput"
+                  class="input"
+                  placeholder="Cari nama toko, alamat, atau PIC..."
+                />
+                <select id="storeRegionFilter" class="input">
+                  <option value="all">Semua Wilayah</option>
+                </select>
+                <select id="storeStatusFilter" class="input">
+                  <option value="all">Semua Status</option>
+                  <option value="active">Aktif</option>
+                  <option value="inactive">Nonaktif</option>
+                </select>
+              </div>
+
+              <div id="adminStoresChartMount" style="margin-top: 0.9rem"></div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Lokasi &amp; Alamat</th>
+                      <th>Tipe</th>
+                      <th>Wilayah</th>
+                      <th>PIC</th>
+                      <th>Zona</th>
+                      <th>Total Stok</th>
+                      <th>Versi</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminStoresBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 3: RESTOCK MANAGEMENT (F2) -->
+          <section class="admin-view" id="view-restock">
+            <div class="panel restock-workspace-panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Restock Cepat ke Toko Terdaftar</h2>
+                  <p>
+                    Pilih toko tujuan di bawah, klik produk yang ingin diisi
+                    ulang (stok toko tampil langsung), lalu periksa &amp;
+                    simpan.
+                  </p>
+                </div>
+                <span class="badge badge-emerald">Wajib Online</span>
+              </div>
+
+              <div class="restock-store-section">
+                <div class="restock-store-toolbar">
+                  <div class="restock-step-title">
+                    <span class="restock-step-num">1</span>
+                    <div>
+                      <strong>Pilih Toko Terdaftar *</strong>
+                      <small
+                        id="restockStoreCountLabel"
+                        style="
+                          display: block;
+                          font-size: 0.74rem;
+                          color: var(--ink-muted);
+                        "
+                        >0 toko aktif</small
+                      >
+                    </div>
+                  </div>
+                  <div class="restock-store-filters">
+                    <input
+                      type="search"
+                      id="restockStoreSearch"
+                      class="input input-sm"
+                      placeholder="Cari toko, PIC, atau wilayah..."
+                    />
+                    <select id="restockRegionFilter" class="input input-sm">
+                      <option value="all">Semua Wilayah</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="restockStoreCards" class="restock-store-cards"></div>
+
+                <div class="restock-meta-row">
+                  <div class="field">
+                    <label for="restockStore">Lokasi Tujuan Terpilih *</label>
+                    <select id="restockStore" class="input" required></select>
+                  </div>
+                  <div class="field">
+                    <label for="restockDate"
+                      >Tanggal Restock (Default Hari Ini)</label
+                    >
+                    <input
+                      type="date"
+                      id="restockDate"
+                      class="input"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="restock-builder-grid">
+                <div class="restock-catalog-pane">
+                  <div class="restock-pane-head">
+                    <div class="restock-step-title">
+                      <span class="restock-step-num">2</span>
+                      <div>
+                        <strong>Pilih Produk untuk Direstock</strong>
+                        <small
+                          style="
+                            display: block;
+                            font-size: 0.72rem;
+                            color: var(--ink-muted);
+                          "
+                          >Stok 0 &amp; stok menipis otomatis diurutan paling
+                          atas</small
+                        >
+                      </div>
+                    </div>
+                    <div class="restock-pane-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="restockLowStockToggle"
+                      >
+                        Hanya Stok Menipis
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="restockFillEmptyBtn"
+                      >
+                        +10 Semua Stok 0
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="search"
+                    id="restockProdSearch"
+                    class="input input-sm"
+                    placeholder="Cari nama produk atau kode SKU..."
+                    style="margin-bottom: 0.75rem"
+                  />
+                  <div
+                    id="restockCatalogGrid"
+                    class="restock-catalog-grid"
+                  ></div>
+                </div>
+
+                <div class="restock-batch-pane">
+                  <div class="restock-pane-head">
+                    <div class="restock-step-title">
+                      <span class="restock-step-num">3</span>
+                      <div>
+                        <strong>Daftar Batch Restock</strong>
+                        <span
+                          class="badge badge-neutral"
+                          id="restockBatchSkuCount"
+                          style="margin-left: 0.35rem"
+                          >0 SKU</span
+                        >
+                      </div>
+                    </div>
+                    <div class="restock-pane-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="clearRestockRowsBtn"
+                      >
+                        Kosongkan
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="addRestockRowBtn"
+                      >
+                        + Baris Manual
+                      </button>
+                    </div>
+                  </div>
+
+                  <form id="restockForm" class="stack-form" novalidate>
+                    <div id="restockRowsEmpty" class="restock-empty-box">
+                      Belum ada produk dipilih. Klik kartu produk di sebelah
+                      kiri atau tekan <b>+ Baris Manual</b>.
+                    </div>
+                    <div id="restockRows" class="restock-rows"></div>
+
+                    <div
+                      id="restockLiveTotals"
+                      class="restock-live-totals"
+                      hidden
+                    ></div>
+
+                    <div class="field">
+                      <div class="field-row-head">
+                        <label for="restockNote"
+                          >Catatan (opsional, maks 200 karakter)</label
+                        >
+                        <small
+                          id="restockNoteCount"
+                          class="mono"
+                          style="font-size: 0.74rem; color: var(--ink-muted)"
+                          >0 / 200</small
+                        >
+                      </div>
+                      <input
+                        type="text"
+                        id="restockNote"
+                        class="input"
+                        maxlength="200"
+                      />
+                    </div>
+
+                    <div
+                      class="summary-preview"
+                      id="restockSummaryBox"
+                      hidden
+                    ></div>
+                    <div class="form-error" id="restockFormError" hidden></div>
+
+                    <div class="form-actions">
+                      <button
+                        type="button"
+                        class="btn btn-outline"
+                        id="previewRestockBtn"
+                      >
+                        Tinjau Ringkasan
+                      </button>
+                      <button
+                        type="submit"
+                        class="btn btn-primary"
+                        id="submitRestockBtn"
+                      >
+                        Periksa &amp; Simpan Stok
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Riwayat Stok Masuk (Append-Only)</h2>
+                  <p>
+                    Menampilkan riwayat nota restock 1 bulan terakhir secara
+                    default · Filter tanggal, lokasi, atau produk
+                  </p>
+                </div>
+              </div>
+              <div class="filter-bar">
+                <select id="restockPeriodFilter" class="input">
+                  <option value="1m" selected>1 Bulan Terakhir</option>
+                  <option value="all">Semua Riwayat</option>
+                </select>
+                <input type="date" id="restockFilterDate" class="input" />
+                <select id="restockFilterStore" class="input">
+                  <option value="all">Semua Lokasi</option>
+                </select>
+                <select id="restockFilterProduct" class="input">
+                  <option value="all">Semua Produk</option>
+                </select>
+              </div>
+              <div class="table-wrap ui-table-container">
+                <table class="data-table ui-table">
+                  <caption class="ui-table-caption">
+                    Riwayat stok masuk append-only per batch restock toko
+                    terdaftar.
+                  </caption>
+                  <thead class="ui-table-header">
+                    <tr class="ui-table-row">
+                      <th class="ui-table-head">Waktu &amp; Batch</th>
+                      <th class="ui-table-head">Lokasi</th>
+                      <th class="ui-table-head">Produk</th>
+                      <th class="ui-table-head text-right">Qty</th>
+                      <th class="ui-table-head text-right">Stok Akhir</th>
+                      <th class="ui-table-head">Admin</th>
+                      <th class="ui-table-head text-right">Nota</th>
+                    </tr>
+                  </thead>
+                  <tbody id="restockHistoryBody" class="ui-table-body"></tbody>
+                  <tfoot
+                    id="restockHistoryFooter"
+                    class="ui-table-footer"
+                  ></tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 4: MASTER PRODUCTS (7.4) -->
+          <section class="admin-view" id="view-products">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Master Produk &amp; Harga Setoran</h2>
+                  <p>
+                    Harga normal &amp; diskon tetap per pcs untuk penagihan
+                    setoran toko
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  id="openAddProductBtn"
+                >
+                  + Tambah Produk Baru
+                </button>
+              </div>
+
+              <div class="filter-bar">
+                <input
+                  type="search"
+                  id="prodSearchInput"
+                  class="input"
+                  placeholder="Cari kode SKU atau nama produk..."
+                />
+                <select id="prodStatusFilter" class="input">
+                  <option value="all">Semua Status</option>
+                  <option value="active">Aktif</option>
+                  <option value="inactive">Nonaktif</option>
+                </select>
+                <div class="filter-stat" id="prodCountLabel">0 produk</div>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Kode SKU</th>
+                      <th>Nama Produk</th>
+                      <th>Satuan</th>
+                      <th>Harga Normal</th>
+                      <th>Diskon &amp; Harga Setoran / Pcs</th>
+                      <th>Total Stok Nasional</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminProductsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 5: USER ACCOUNTS & RBAC (2 & 7.2) -->
+          <section class="admin-view" id="view-users">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>
+                    Manajemen Akun Pengguna &amp; Kontrol Sesi
+                    (<code>pengguna</code>)
+                  </h2>
+                  <p>
+                    Minimal 1 Admin aktif wajib tersedia · Menonaktifkan User
+                    langsung mencabut refresh token
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  id="openAddUserBtn"
+                >
+                  + Buat Akun User
+                </button>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Nama Petugas</th>
+                      <th>Username</th>
+                      <th>Email Verifikasi</th>
+                      <th>Peran (Role)</th>
+                      <th>Status Akun</th>
+                      <th>Status Sesi</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminUsersBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 6: ALL TRANSACTIONS & DEPOSITS -->
+          <section class="admin-view" id="view-transactions">
+            <div
+              class="kpi-grid"
+              id="txDepositSummaryStrip"
+              style="margin-bottom: 1.1rem"
+            >
+              <article class="kpi-card" id="txPendingStoreCard">
+                <div class="kpi-label">Setoran Toko Belum Diterima</div>
+                <div class="kpi-value" id="txPendingStoreAmt">Rp 0</div>
+                <div class="kpi-foot" id="txPendingStoreCount">
+                  0 nota menunggu
+                </div>
+              </article>
+              <article class="kpi-card" id="txPendingManualCard">
+                <div class="kpi-label">Penjualan Manual Belum Disetor</div>
+                <div class="kpi-value" id="txPendingManualAmt">Rp 0</div>
+                <div class="kpi-foot" id="txPendingManualCount">
+                  0 nota menunggu
+                </div>
+              </article>
+              <article class="kpi-card" id="txPendingTotalCard">
+                <div class="kpi-label">Total Uang Belum Diterima</div>
+                <div class="kpi-value" id="txPendingTotalAmt">Rp 0</div>
+                <div class="kpi-foot" id="txPendingTotalCount">
+                  0 tagihan menunggu
+                </div>
+              </article>
+              <article class="kpi-card">
+                <div class="kpi-label">Setoran Uang Diterima ✓</div>
+                <div
+                  class="kpi-value"
+                  id="txVerifiedTotalAmt"
+                  style="color: var(--color-success)"
+                >
+                  Rp 0
+                </div>
+                <div class="kpi-foot" id="txVerifiedTotalCount">
+                  0 nota terverifikasi
+                </div>
+              </article>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Riwayat Transaksi &amp; Setoran Semua Toko</h2>
+                  <p>
+                    Periode aktif:
+                    <span class="badge badge-emerald" id="adminTxPeriodBadge"
+                      >1 Bulan Terakhir</span
+                    >
+                    · Pantau transaksi, verifikasi setoran, serta cetak ulang
+                    nota (<code>SALINAN</code>)
+                  </p>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-primary"
+                    id="openAdminSaleModalBtn"
+                  >
+                    + Input Stok Terjual / Setoran
+                  </button>
+                  <select id="txPeriodFilter" class="input input-sm">
+                    <option value="1m" selected>1 Bulan Terakhir</option>
+                    <option value="all">Semua Riwayat</option>
+                  </select>
+                  <select id="txStoreFilter" class="input input-sm">
+                    <option value="all">Semua Toko</option>
+                  </select>
+                  <select id="txStatusFilter" class="input input-sm">
+                    <option value="all">Semua Status</option>
+                    <option value="selesai">Selesai</option>
+                  </select>
+                  <select id="txDepositFilter" class="input input-sm">
+                    <option value="all">Semua Setoran</option>
+                    <option value="pending">Belum Diterima</option>
+                    <option value="diterima">Uang Diterima ✓</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap ui-table-container">
+                <table class="data-table ui-table">
+                  <caption class="ui-table-caption">
+                    Daftar transaksi &amp; tagihan setoran toko lintas cabang.
+                  </caption>
+                  <thead class="ui-table-header">
+                    <tr class="ui-table-row">
+                      <th class="ui-table-head w-invoice">Nomor Nota</th>
+                      <th class="ui-table-head">Waktu</th>
+                      <th class="ui-table-head">Toko</th>
+                      <th class="ui-table-head">Petugas</th>
+                      <th class="ui-table-head">Penyetor</th>
+                      <th class="ui-table-head">Status</th>
+                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head text-right">Total</th>
+                      <th class="ui-table-head text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminTxBody" class="ui-table-body"></tbody>
+                  <tfoot id="adminTxFooter" class="ui-table-footer"></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel" style="margin-top: 1.1rem">
+              <div class="panel-head">
+                <div>
+                  <h2>Riwayat Penjualan Petani (Manual / Non-Stok)</h2>
+                  <p>
+                    Transaksi langsung kepada petani individu tanpa memotong
+                    stok toko &amp; verifikasi setoran uang diterima
+                  </p>
+                </div>
+                <select id="manualDepositFilter" class="input input-sm">
+                  <option value="all">Semua Setoran</option>
+                  <option value="pending">Belum Diterima</option>
+                  <option value="diterima">Uang Diterima ✓</option>
+                </select>
+              </div>
+              <div class="table-wrap ui-table-container">
+                <table class="data-table ui-table">
+                  <caption class="ui-table-caption">
+                    Riwayat penjualan produk manual kepada petani individu
+                    (non-stok toko).
+                  </caption>
+                  <thead class="ui-table-header">
+                    <tr class="ui-table-row">
+                      <th class="ui-table-head w-invoice">Nomor Nota</th>
+                      <th class="ui-table-head">Waktu</th>
+                      <th class="ui-table-head">Sales</th>
+                      <th class="ui-table-head">Pembeli &amp; Telp</th>
+                      <th class="ui-table-head">Alamat</th>
+                      <th class="ui-table-head">Diskon / Bonus</th>
+                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head text-right">Total Bayar</th>
+                      <th class="ui-table-head text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody
+                    id="adminManualSalesBody"
+                    class="ui-table-body"
+                  ></tbody>
+                  <tfoot
+                    id="adminManualSalesFooter"
+                    class="ui-table-footer"
+                  ></tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 7: MUTATION LEDGER, AUDIT LOG & INTEGRITY CHECK -->
+          <section class="admin-view" id="view-audit">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Mutasi Stok (Masuk &amp; Terjual)</h2>
+                  <p>
+                    Catatan perubahan stok kronologis dari stok awal, mutasi
+                    (+/-), hingga stok akhir saat ini
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  id="runIntegrityCheckBtn"
+                >
+                  Verifikasi Saldo vs Mutasi
+                </button>
+              </div>
+
+              <div class="filter-bar">
+                <select id="mutasiFilterType" class="input">
+                  <option value="all">Semua Mutasi</option>
+                  <option value="masuk">Stok Masuk (+)</option>
+                  <option value="keluar_all">Terjual / Keluar (-)</option>
+                </select>
+                <select id="mutasiFilterStore" class="input">
+                  <option value="all">Semua Lokasi</option>
+                </select>
+                <select id="mutasiFilterProduct" class="input">
+                  <option value="all">Semua Produk</option>
+                </select>
+                <input
+                  type="date"
+                  id="mutasiFilterDate"
+                  class="input"
+                  title="Filter Tanggal Kejadian"
+                />
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  id="resetMutasiFilterBtn"
+                >
+                  Reset Filter
+                </button>
+              </div>
+
+              <div id="mutasiSummaryStrip" class="mutasi-summary-grid"></div>
+
+              <div
+                id="integrityResultBox"
+                class="integrity-box"
+                style="margin-bottom: 1rem"
+              >
+                Klik <strong>Verifikasi Saldo vs Mutasi</strong> untuk memeriksa
+                kesesuaian stok setiap toko &amp; produk di server.
+              </div>
+
+              <div class="table-wrap ui-table-container">
+                <table class="data-table ui-table">
+                  <caption class="ui-table-caption">
+                    Buku besar mutasi stok append-only (Stok Awal + Mutasi =
+                    Stok Akhir).
+                  </caption>
+                  <thead class="ui-table-header">
+                    <tr class="ui-table-row">
+                      <th class="ui-table-head">Waktu</th>
+                      <th class="ui-table-head">Jenis</th>
+                      <th class="ui-table-head">Lokasi &amp; Produk</th>
+                      <th class="ui-table-head text-right">Stok Awal</th>
+                      <th class="ui-table-head text-right">Mutasi</th>
+                      <th class="ui-table-head text-right">Stok Akhir</th>
+                      <th class="ui-table-head">Referensi &amp; Petugas</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminMutationBody" class="ui-table-body"></tbody>
+                  <tfoot
+                    id="adminMutationFooter"
+                    class="ui-table-footer"
+                  ></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Log Audit Keamanan &amp; Perubahan</h2>
+                  <p>
+                    Riwayat perubahan data penting &amp; upaya akses tidak sah
+                  </p>
+                </div>
+                <select id="auditFilterAction" class="input input-sm">
+                  <option value="all">Semua Aksi</option>
+                  <option value="akses.ditolak">Akses Ditolak (403)</option>
+                  <option value="toko">Perubahan Toko</option>
+                  <option value="wilayah">Perubahan Wilayah</option>
+                  <option value="produk">Perubahan Produk</option>
+                  <option value="pengguna">Perubahan Akun</option>
+                  <option value="restock">Stok Masuk</option>
+                  <option value="pengaturan">Pengaturan Nota</option>
+                  <option value="integritas">Audit Integritas</option>
+                </select>
+              </div>
+              <ul class="log-feed" id="adminAuditFeed"></ul>
+            </div>
+          </section>
+
+          <!-- VIEW 8: GLOBAL SETTINGS & THERMAL RECEIPT HEADER (5.3 & 7.3) -->
+          <section class="admin-view" id="view-settings">
+            <div class="two-col-grid">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Profil Usaha &amp; Header Nota Global
+                      (<code>pengaturan</code>)
+                    </h2>
+                    <p>
+                      Dipakai sebagai header default nota termal bila toko tidak
+                      mengatur header khusus
+                    </p>
+                  </div>
+                </div>
+                <form id="settingsForm" class="stack-form">
+                  <div class="field">
+                    <label for="cfgBusinessName"
+                      >Nama Usaha / Header Utama Nota</label
+                    >
+                    <input
+                      type="text"
+                      id="cfgBusinessName"
+                      class="input"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="cfgBusinessAddress">Alamat Usaha Global</label>
+                    <input
+                      type="text"
+                      id="cfgBusinessAddress"
+                      class="input"
+                      required
+                    />
+                  </div>
+                  <div class="form-row-2">
+                    <div class="field">
+                      <label for="cfgBusinessPhone"
+                        >Telepon / WhatsApp Pusat</label
+                      >
+                      <input
+                        type="text"
+                        id="cfgBusinessPhone"
+                        class="input"
+                        required
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="cfgDefaultPaper">Lebar Kertas Default</label>
+                      <select id="cfgDefaultPaper" class="input">
+                        <option value="58">58mm (32 kolom)</option>
+                        <option value="80">80mm (48 kolom)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="cfgFooterLine1"
+                      >Catatan Kaki Nota Baris 1</label
+                    >
+                    <input
+                      type="text"
+                      id="cfgFooterLine1"
+                      class="input"
+                      maxlength="48"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="cfgFooterLine2"
+                      >Catatan Kaki Nota Baris 2</label
+                    >
+                    <input
+                      type="text"
+                      id="cfgFooterLine2"
+                      class="input"
+                      maxlength="48"
+                    />
+                  </div>
+                  <button type="submit" class="btn btn-primary">
+                    Simpan Pengaturan Global
+                  </button>
+                </form>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Pratinjau Header &amp; Footer Nota Global</h2>
+                    <p>
+                      Simulasi tampilan ESC/POS langsung sesuai lebar kolom
+                      terpilih
+                    </p>
+                  </div>
+                </div>
+                <div class="thermal-preview-wrap">
+                  <div class="thermal-paper">
+                    <pre class="receipt-pre" id="settingsReceiptPreview"></pre>
+                    <div class="receipt-serrated" aria-hidden="true"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel" style="margin-top: 1.1rem">
+              <div class="panel-head">
+                <div>
+                  <h2>Keamanan Akun Admin &amp; Ganti Password</h2>
+                  <p>
+                    Perbarui password akun Admin secara berkala (minimal 8
+                    karakter). Mengganti password akan mencabut seluruh sesi
+                    lama.
+                  </p>
+                </div>
+              </div>
+              <form id="adminChangePasswordForm" class="stack-form">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="adminOldPassword">Password Saat Ini *</label>
+                    <input
+                      type="password"
+                      id="adminOldPassword"
+                      class="input"
+                      autocomplete="current-password"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="adminNewPassword"
+                      >Password Baru (min. 8 karakter) *</label
+                    >
+                    <input
+                      type="password"
+                      id="adminNewPassword"
+                      class="input"
+                      minlength="8"
+                      autocomplete="new-password"
+                      required
+                    />
+                  </div>
+                </div>
+                <div class="form-error" id="adminPwFormError" hidden></div>
+                <div
+                  class="modal-actions"
+                  style="justify-content: flex-start; margin-top: 0"
+                >
+                  <button type="submit" class="btn btn-primary">
+                    Simpan Password Baru
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel" style="margin-top: 1.1rem">
+              <div class="panel-head">
+                <div>
+                  <h2>Keamanan Akun Admin &amp; Ganti Password</h2>
+                  <p>
+                    Perbarui password akun Admin secara berkala (minimal 8
+                    karakter). Mengganti password akan mencabut seluruh sesi
+                    lama.
+                  </p>
+                </div>
+              </div>
+              <form id="adminChangePasswordForm" class="stack-form">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="adminOldPassword">Password Saat Ini *</label>
+                    <input
+                      type="password"
+                      id="adminOldPassword"
+                      class="input"
+                      autocomplete="current-password"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="adminNewPassword"
+                      >Password Baru (min. 8 karakter) *</label
+                    >
+                    <input
+                      type="password"
+                      id="adminNewPassword"
+                      class="input"
+                      minlength="8"
+                      autocomplete="new-password"
+                      required
+                    />
+                  </div>
+                </div>
+                <div class="form-error" id="adminPwFormError" hidden></div>
+                <div
+                  class="modal-actions"
+                  style="justify-content: flex-start; margin-top: 0"
+                >
+                  <button type="submit" class="btn btn-primary">
+                    Simpan Password Baru
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- MODAL: STORE DETAIL (F1 Alur Ringkas: Edit & Nonaktifkan lewat detail toko) -->
+    <div class="modal-backdrop" id="storeDetailModal" hidden>
+      <div
+        class="modal-card modal-store-detail"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="storeDetailTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <nav
+              class="ui-breadcrumb ui-breadcrumb--sm"
+              id="storeDetailBreadcrumb"
+              aria-label="breadcrumb"
+              data-slot="breadcrumb"
+              style="margin-bottom: 0.3rem"
+              hidden
+            ></nav>
+            <h2 id="storeDetailTitle">Detail Lokasi</h2>
+            <div
+              style="
+                display: flex;
+                gap: 0.4rem;
+                align-items: center;
+                margin-top: 0.25rem;
+              "
+            >
+              <span class="badge badge-emerald" id="storeDetailStatusBadge"
+                >Aktif</span
+              >
+              <span
+                class="badge badge-neutral mono"
+                id="storeDetailVersionBadge"
+                >v1</span
+              >
+              <span class="badge badge-neutral" id="storeDetailTypeBadge"
+                >TOKO</span
+              >
+            </div>
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="storeDetailModal"
+          >
+            &times;
+          </button>
+        </div>
+        <div
+          id="storeDetailMeta"
+          style="
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.65rem 1rem;
+            font-size: 0.86rem;
+            margin-bottom: 0.9rem;
+          "
+        ></div>
+        <div id="storeDetailChartMount"></div>
+        <div class="table-wrap" style="max-height: 220px; overflow: auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Produk</th>
+                <th>Terjual (1 Bln)</th>
+                <th>Sisa Stok</th>
+              </tr>
+            </thead>
+            <tbody id="storeDetailStockBody"></tbody>
+          </table>
+        </div>
+        <div class="modal-actions" style="margin-top: 1rem">
+          <button
+            type="button"
+            class="btn btn-outline"
+            data-close-modal="storeDetailModal"
+          >
+            Tutup
+          </button>
+          <button type="button" class="btn btn-outline" id="detailEditStoreBtn">
+            Edit Toko
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline"
+            id="detailWithdrawStockBtn"
+            hidden
+          >
+            Tarik Stok
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger-outline"
+            id="detailToggleStoreBtn"
+          >
+            Nonaktifkan Toko
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            id="detailDeleteStoreBtn"
+          >
+            Hapus Toko
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: WITHDRAW COMPANY STOCK (& OPTIONAL STORE DELETE) -->
+    <div class="modal-backdrop" id="withdrawStockModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="withdrawModalTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <nav
+              class="ui-breadcrumb ui-breadcrumb--sm"
+              id="withdrawModalBreadcrumb"
+              aria-label="breadcrumb"
+              data-slot="breadcrumb"
+              style="margin-bottom: 0.3rem"
+              hidden
+            ></nav>
+            <h2 id="withdrawModalTitle">Tarik Stok Produk Perusahaan</h2>
+            <p
+              id="withdrawModalSub"
+              style="
+                margin: 0.2rem 0 0;
+                font-size: 0.8rem;
+                color: var(--ink-muted);
+              "
+            ></p>
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="withdrawStockModal"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="withdraw-warn-banner" id="withdrawDeleteWarnBox" hidden>
+          <strong>Stok produk perusahaan masih tersedia di toko ini.</strong>
+          <p>
+            Tarik seluruh stok produk kembali ke perusahaan terlebih dahulu
+            sebelum menghapus toko agar mutasi tetap akurat.
+          </p>
+        </div>
+        <div class="withdraw-toolbar">
+          <span
+            class="mono"
+            style="font-size: 0.78rem; color: var(--ink-secondary)"
+            id="withdrawSummaryText"
+            >Total ditarik: 0 unit</span
+          >
+          <div class="btn-group-inline">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="withdrawFillAllBtn"
+            >
+              Isi Semua Penuh
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="withdrawClearAllBtn"
+            >
+              Nolkan
+            </button>
+          </div>
+        </div>
+        <div class="withdraw-items-list" id="withdrawItemsList"></div>
+        <div class="field" style="margin-top: 0.75rem">
+          <label for="withdrawNoteInput"
+            >Catatan Penarikan (opsional, maks 200 karakter)</label
+          >
+          <input
+            type="text"
+            id="withdrawNoteInput"
+            class="input"
+            maxlength="200"
+          />
+        </div>
+        <div class="form-error" id="withdrawFormError" hidden></div>
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-outline"
+            data-close-modal="withdrawStockModal"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            id="confirmWithdrawOnlyBtn"
+          >
+            Tarik Stok
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            id="confirmWithdrawAndDeleteBtn"
+            hidden
+          >
+            Tarik Semua &amp; Hapus Toko
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD / EDIT STORE (F1) -->
+    <div class="modal-backdrop" id="storeModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="storeModalTitle"
+      >
+        <div class="modal-head">
+          <h2 id="storeModalTitle">Tambah Toko Baru</h2>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="storeModal"
+          >
+            &times;
+          </button>
+        </div>
+        <form id="storeForm" class="stack-form" novalidate>
+          <input type="hidden" id="storeEditId" />
+          <input type="hidden" id="storeEditVersion" />
+          <div class="form-row-2">
+            <div class="field">
+              <label for="storeNameInput">Nama Toko *</label>
+              <input type="text" id="storeNameInput" class="input" required />
+              <small style="font-size: 0.73rem; color: var(--ink-muted)"
+                >Harus unik dalam satu kategori/wilayah</small
+              >
+            </div>
+            <div class="field">
+              <label for="storeTypeInput">Tipe Lokasi</label>
+              <select id="storeTypeInput" class="input">
+                <option value="toko">Toko</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="storeRegionInput"
+                >Wilayah / Daerah (Pilih atau Input Manual)</label
+              >
+              <div
+                class="region-quick-pills"
+                id="storeRegionQuickPills"
+                role="group"
+                aria-label="Pilihan wilayah tersimpan"
+              ></div>
+              <input
+                type="text"
+                id="storeRegionInput"
+                class="input"
+                list="storeRegionSuggestions"
+              />
+              <datalist id="storeRegionSuggestions"></datalist>
+              <small
+                id="storeRegionHint"
+                style="font-size: 0.73rem; color: var(--ink-muted)"
+                >Ketik wilayah atau kategori toko baru secara manual, atau pilih
+                yang tersimpan</small
+              >
+            </div>
+            <div class="field">
+              <label for="storeTzInput">Zona Waktu Nota</label>
+              <select id="storeTzInput" class="input">
+                <option value="WIB">Asia/Jakarta (WIB)</option>
+                <option value="WITA">Asia/Makassar (WITA)</option>
+                <option value="WIT">Asia/Jayapura (WIT)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="storeAddressInput"
+              >Alamat Lengkap Toko (Input Manual)</label
+            >
+            <textarea
+              id="storeAddressInput"
+              class="input store-address-textarea"
+              rows="2"
+            ></textarea>
+            <small style="font-size: 0.73rem; color: var(--ink-muted)"
+              >Tulis alamat lengkap secara manual. Boleh mengisi Wilayah saja,
+              Alamat saja, atau keduanya.</small
+            >
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="storePicInput">Nama PIC *</label>
+              <input
+                type="text"
+                id="storePicInput"
+                class="input"
+                required
+                placeholder="Nama penanggung jawab toko"
+              />
+            </div>
+            <div class="field">
+              <label for="storePhoneInput">Nomor Kontak PIC *</label>
+              <input type="tel" id="storePhoneInput" class="input" required />
+              <small style="font-size: 0.73rem; color: var(--ink-muted)"
+                >9–15 digit, otomatis dinormalisasi ke format standar</small
+              >
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="storeHeaderNotaInput"
+                >Header Nota Khusus Toko (opsional)</label
+              >
+              <input
+                type="text"
+                id="storeHeaderNotaInput"
+                class="input"
+                placeholder="Kosongkan untuk memakai header usaha global"
+              />
+            </div>
+            <div class="field" id="storeStatusEditWrap" hidden>
+              <label for="storeStatusInput">Status Lokasi</label>
+              <select id="storeStatusInput" class="input">
+                <option value="true">Aktif</option>
+                <option value="false">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-error" id="storeFormError" hidden></div>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-outline"
+              data-close-modal="storeModal"
+            >
+              Batal
+            </button>
+            <button type="submit" class="btn btn-primary" id="saveStoreBtn">
+              Simpan Lokasi
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD / EDIT PRODUCT -->
+    <div class="modal-backdrop" id="productModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="productModalTitle"
+      >
+        <div class="modal-head">
+          <h2 id="productModalTitle">Tambah Produk Baru</h2>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="productModal"
+          >
+            &times;
+          </button>
+        </div>
+        <form id="productForm" class="stack-form">
+          <input type="hidden" id="productEditId" />
+          <div class="form-row-2">
+            <div class="field">
+              <label for="prodCodeInput">Kode / SKU (unik)</label>
+              <input type="text" id="prodCodeInput" class="input" required />
+            </div>
+            <div class="field">
+              <label for="prodUnitInput">Satuan</label>
+              <input type="text" id="prodUnitInput" class="input" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="prodNameInput">Nama Produk</label>
+            <input type="text" id="prodNameInput" class="input" required />
+          </div>
+          <div class="field">
+            <label for="prodPriceInput">Harga Jual Normal (Rupiah)</label>
+            <input
+              type="number"
+              id="prodPriceInput"
+              class="input"
+              min="100"
+              step="1"
+              required
+            />
+          </div>
+          <div class="discount-fieldset">
+            <strong class="discount-fieldset-title"
+              >Diskon Tetap per Pcs</strong
+            >
+            <div class="field">
+              <label for="prodCompanyDiscValue"
+                >Potongan Diskon Tetap per Pcs (% atau Rp)</label
+              >
+              <div class="input-unit-group">
+                <select
+                  id="prodCompanyDiscType"
+                  class="input input-unit-select"
+                  aria-label="Tipe diskon per pcs"
+                >
+                  <option value="percent">%</option>
+                  <option value="nominal">Rp</option>
+                </select>
+                <input
+                  type="number"
+                  id="prodCompanyDiscValue"
+                  class="input"
+                  min="0"
+                  max="99"
+                  step="1"
+                  value="0"
+                />
+              </div>
+              <small style="font-size: 0.73rem; color: var(--ink-muted)"
+                >Potongan otomatis per pcs saat Sales mengeluarkan stok terjual
+                &amp; menagih setoran toko (isi 0 jika harga normal).</small
+              >
+            </div>
+            <div id="prodDiscountPreview" class="discount-preview-box">-</div>
+          </div>
+          <div class="form-error" id="productFormError" hidden></div>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-outline"
+              data-close-modal="productModal"
+            >
+              Batal
+            </button>
+            <button type="submit" class="btn btn-primary">Simpan Produk</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD / EDIT USER ACCOUNT (7.2) -->
+    <div class="modal-backdrop" id="userModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="userModalTitle"
+      >
+        <div class="modal-head">
+          <h2 id="userModalTitle">Buat Akun Pengguna</h2>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="userModal"
+          >
+            &times;
+          </button>
+        </div>
+        <form id="userForm" class="stack-form">
+          <input type="hidden" id="userEditId" />
+          <div class="form-row-2">
+            <div class="field">
+              <label for="userFullNameInput"
+                >Nama Petugas (tampil di nota)</label
+              >
+              <input
+                type="text"
+                id="userFullNameInput"
+                class="input"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="userUsernameInput">Username (unik)</label>
+              <input
+                type="text"
+                id="userUsernameInput"
+                class="input"
+                required
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label for="userEmailInput"
+              >Email Verifikasi (Lupa Password / PIN)</label
+            >
+            <input
+              type="email"
+              id="userEmailInput"
+              class="input"
+              placeholder="contoh: petugas@stokku.co.id"
+              autocomplete="email"
+            />
+            <small style="font-size: 0.73rem; color: var(--ink-muted)"
+              >Digunakan untuk mengirim kode OTP verifikasi jika pengguna lupa
+              PIN / password.</small
+            >
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="userRoleInput">Peran (Satu Peran per Akun)</label>
+              <select id="userRoleInput" class="input">
+                <option value="user">user (Staf/Sales)</option>
+                <option value="admin">admin (Administrator)</option>
+              </select>
+              <small style="font-size: 0.73rem; color: var(--ink-muted)"
+                >Username user/sales dapat langsung login di Dashboard
+                Sales</small
+              >
+            </div>
+            <div class="field">
+              <label for="userPasswordInput" id="userPasswordLabel"
+                >PIN Sales Awal (Min. 4 Angka) *</label
+              >
+              <input
+                type="text"
+                id="userPasswordInput"
+                class="input input-pin-masked"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                minlength="4"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+              />
+              <small
+                id="userPasswordHint"
+                style="font-size: 0.73rem; color: var(--ink-muted)"
+                >Akun Sales wajib menggunakan PIN angka minimal 4 digit (hanya
+                angka 0-9)</small
+              >
+            </div>
+          </div>
+          <div class="form-error" id="userFormError" hidden></div>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-outline"
+              data-close-modal="userModal"
+            >
+              Batal
+            </button>
+            <button type="submit" class="btn btn-primary">Simpan Akun</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: ADMIN SPECIAL-PRICE SALE (F4-AC2) -->
+    <div class="modal-backdrop" id="adminSaleModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="adminSaleModalTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <h2 id="adminSaleModalTitle">
+              Catat Stok Terjual &amp; Setoran (Admin)
+            </h2>
+            <small style="color: var(--ink-muted)"
+              >Keluarkan stok terjual &amp; tetapkan tagihan setoran toko
+              (termasuk opsi diskon / harga khusus per pcs)</small
+            >
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="adminSaleModal"
+          >
+            &times;
+          </button>
+        </div>
+        <form id="adminSaleForm" class="stack-form" novalidate>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="adminSaleStore">Toko Asal Stok (Aktif) *</label>
+              <select id="adminSaleStore" class="input" required></select>
+            </div>
+            <div class="field">
+              <label for="adminSaleBuyer">Penyetor / PIC Toko (opsional)</label>
+              <input
+                type="text"
+                id="adminSaleBuyer"
+                class="input"
+                placeholder="Kosongkan untuk pakai PIC Toko"
+              />
+            </div>
+          </div>
+          <div class="field">
+            <label for="adminSaleProduct">Produk *</label>
+            <select id="adminSaleProduct" class="input" required></select>
+            <small
+              id="adminSaleStockHint"
+              style="font-size: 0.75rem; color: var(--ink-muted)"
+              >-</small
+            >
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="adminSaleQty">Kuantitas * (&gt; 0)</label>
+              <input
+                type="number"
+                id="adminSaleQty"
+                class="input"
+                min="1"
+                step="1"
+                value="1"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="adminSaleDiscountMode">Opsi Diskon per Pcs</label>
+              <select id="adminSaleDiscountMode" class="input">
+                <option value="auto">
+                  Otomatis (Sesuai Diskon Tetap / Normal)
+                </option>
+                <option value="normal">Tanpa Diskon (Harga Normal)</option>
+                <option value="manual_percent">Custom Diskon (% / pcs)</option>
+                <option value="manual_nominal">
+                  Custom Potongan (Rp / pcs)
+                </option>
+                <option value="special_price">Harga Khusus / Pcs (Rp)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" id="adminSaleManualDiscWrap" hidden>
+            <label for="adminSaleManualDiscPct">Custom Diskon (%)</label>
+            <input
+              type="number"
+              id="adminSaleManualDiscPct"
+              class="input"
+              min="0"
+              max="99"
+              step="1"
+            />
+          </div>
+          <div class="field" id="adminSaleManualNomWrap" hidden>
+            <label for="adminSaleManualDiscNom"
+              >Custom Potongan per Unit (Rp)</label
+            >
+            <input
+              type="number"
+              id="adminSaleManualDiscNom"
+              class="input"
+              min="0"
+              step="1"
+            />
+          </div>
+          <div class="field" id="adminSaleSpecialPriceWrap" hidden>
+            <label for="adminSaleSpecialPrice">Harga Khusus / Unit (Rp)</label>
+            <input
+              type="number"
+              id="adminSaleSpecialPrice"
+              class="input"
+              min="100"
+              step="1"
+              placeholder="Masukkan harga jual per unit"
+            />
+          </div>
+          <div id="adminSaleTotalPreview" class="discount-preview-box">-</div>
+          <div
+            id="adminSaleVerifyBox"
+            class="discount-preview-box"
+            style="
+              border-style: solid;
+              border-color: var(--color-primary);
+              background: #eff6ff;
+            "
+            hidden
+          ></div>
+          <div class="form-error" id="adminSaleFormError" hidden></div>
+          <div class="modal-actions" id="adminSaleDefaultActions">
+            <button
+              type="button"
+              class="btn btn-outline"
+              data-close-modal="adminSaleModal"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              id="submitAdminSaleBtn"
+            >
+              Periksa &amp; Verifikasi
+            </button>
+          </div>
+          <div class="modal-actions" id="adminSaleVerifyActions" hidden>
+            <button
+              type="button"
+              class="btn btn-outline"
+              id="adminSaleVerifyCancelBtn"
+            >
+              Ubah Data
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              id="adminSaleVerifyConfirmBtn"
+            >
+              Ya, Buat Nota Sekarang
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: RESTOCK CONFIRMATION (PRE-SAVE PRODUCT CHECK) -->
+    <div class="modal-backdrop" id="restockConfirmModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="restockConfirmTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <h2 id="restockConfirmTitle">Konfirmasi Ulang Stok Baru ke Toko</h2>
+            <small style="color: var(--ink-muted)"
+              >Periksa kembali toko tujuan, produk, dan kuantitas untuk mencegah
+              kesalahan input.</small
+            >
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="restockConfirmModal"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="confirm-meta-box" id="restockConfirmMeta"></div>
+        <div
+          class="form-error"
+          id="restockConfirmWarn"
+          hidden
+          style="background: #fffbeb; border-color: #fde68a; color: #92400e"
+        ></div>
+        <label
+          id="restockLargeConfirmWrap"
+          hidden
+          style="
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin-top: 0.65rem;
+            padding: 0.65rem 0.75rem;
+            border-radius: 8px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+          "
+        >
+          <input
+            type="checkbox"
+            id="restockLargeConfirmCheck"
+            style="margin-top: 0.15rem"
+          />
+          <span
+            >Saya sudah memeriksa ulang angka kuantitas &ge; 100.000 unit ini
+            dan mengonfirmasi pengiriman restock.</span
+          >
+        </label>
+        <label
+          id="restockLargeConfirmWrap"
+          hidden
+          style="
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin-top: 0.65rem;
+            padding: 0.65rem 0.75rem;
+            border-radius: 8px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+          "
+        >
+          <input
+            type="checkbox"
+            id="restockLargeConfirmCheck"
+            style="margin-top: 0.15rem"
+          />
+          <span
+            >Saya sudah memeriksa ulang angka kuantitas &ge; 100.000 unit ini
+            dan mengonfirmasi pengiriman restock.</span
+          >
+        </label>
+        <div class="confirm-item-list" id="restockConfirmItems"></div>
+        <div class="confirm-totals-box" id="restockConfirmTotals"></div>
+        <div
+          class="receipt-rec-banner"
+          style="margin-top: 0.75rem; margin-bottom: 0"
+        >
+          <strong>Rekomendasi Cetak Nota:</strong> Setelah dikonfirmasi, nota
+          stok masuk ke toko akan langsung disiapkan agar dapat dicetak.
+        </div>
+        <div class="form-error" id="restockConfirmError" hidden></div>
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-outline"
+            data-close-modal="restockConfirmModal"
+          >
+            Kembali / Ubah Input
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            id="confirmSaveRestockBtn"
+          >
+            Ya, Simpan &amp; Buka Nota
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: VERIFY DEPOSIT RECEIPT (UANG DITERIMA ADMIN) -->
+    <div class="modal-backdrop" id="verifyDepositModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="verifyDepositTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <h2 id="verifyDepositTitle">Verifikasi Setoran Uang Diterima</h2>
+            <small style="color: var(--ink-muted)"
+              >Pastikan uang setoran fisik atau transfer dari Sales sudah
+              benar-benar diterima oleh Admin.</small
+            >
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="verifyDepositModal"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="confirm-meta-box" id="verifyDepositMeta"></div>
+        <form
+          id="verifyDepositForm"
+          class="stack-form"
+          novalidate
+          style="margin-top: 0.85rem"
+        >
+          <div class="field">
+            <label for="verifyDepositNote"
+              >Catatan Penerimaan Uang (Opsional)</label
+            >
+            <input
+              type="text"
+              id="verifyDepositNote"
+              class="input"
+              maxlength="200"
+              placeholder="Catatan metode terima tunai/transfer atau keterangan admin"
+            />
+          </div>
+          <div class="form-error" id="verifyDepositError" hidden></div>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-outline"
+              data-close-modal="verifyDepositModal"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline"
+              id="revertDepositBtn"
+              style="color: var(--color-error); border-color: #fca5a5"
+              hidden
+            >
+              Batalkan Status Diterima
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              id="confirmVerifyDepositBtn"
+            >
+              Konfirmasi Uang Diterima ✓
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: RECEIPT REPRINT PREVIEW -->
+    <div class="modal-backdrop" id="receiptModal" hidden>
+      <div
+        class="modal-card modal-receipt"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="receiptModalTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <nav
+              class="ui-breadcrumb ui-breadcrumb--sm"
+              id="receiptModalBreadcrumb"
+              aria-label="breadcrumb"
+              data-slot="breadcrumb"
+              style="margin-bottom: 0.25rem"
+              hidden
+            ></nav>
+            <h2 id="receiptModalTitle">Pratinjau Cetak Ulang Nota (SALINAN)</h2>
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="receiptModal"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="receipt-rec-banner" id="receiptRecBanner" hidden>
+          <strong>Rekomendasi Cetak Nota:</strong> Stok produk baru ke toko
+          berhasil disimpan. Cetak nota ini sebagai bukti serah-terima &amp;
+          arsip toko terdaftar.
+        </div>
+        <div
+          class="paper-switch-row"
+          style="
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+          "
+        >
+          <div
+            class="paper-switch"
+            role="group"
+            aria-label="Lebar Kertas Printer"
+          >
+            <button type="button" class="paper-btn is-active" data-paper="58">
+              58mm (32 kol)
+            </button>
+            <button type="button" class="paper-btn" data-paper="80">
+              80mm (48 kol)
+            </button>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.4rem;
+              flex-wrap: wrap;
+            "
+          >
+            <span class="badge badge-neutral" id="adminPairedDeviceBadge"
+              >Belum Pair BLE/USB</span
+            >
+            <select
+              id="adminPrinterTransportSelect"
+              class="input input-sm"
+              aria-label="Metode Cetak Thermal"
+            >
+              <option value="system_print">
+                Driver / Dialog OS (RPP02N 58mm)
+              </option>
+              <option value="rawbt">RawBT Android (SPP RPP02N)</option>
+              <option value="web_bluetooth">Bluetooth BLE RPP02N</option>
+              <option value="web_serial">USB / COM 9600 bps</option>
+            </select>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="adminConnectPrinterBtn"
+            >
+              Pair / Hubungkan RPP02N
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="adminUnpairPrinterBtn"
+              hidden
+            >
+              Putus
+            </button>
+          </div>
+        </div>
+        <div class="thermal-preview-wrap">
+          <div class="thermal-paper">
+            <pre class="receipt-pre" id="modalReceiptPre"></pre>
+            <div class="receipt-serrated" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-outline"
+            data-close-modal="receiptModal"
+          >
+            Tutup
+          </button>
+          <button type="button" class="btn btn-primary" id="printCopyBtn">
+            Cetak Salinan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: SCREEN LOCK (ADMIN RE-AUTH WITHOUT FULL LOGIN) -->
+    <div class="modal-backdrop" id="adminLockModal" hidden>
+      <div
+        class="modal-card modal-lock"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="adminLockModalTitle"
+      >
+        <div class="lock-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <rect
+              x="4"
+              y="10"
+              width="16"
+              height="10"
+              rx="2.5"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+            <path
+              d="M8 10V7C8 4.79086 9.79086 3 12 3C14.2091 3 16 4.79086 16 7V10"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+          </svg>
+        </div>
+        <h2 id="adminLockModalTitle">Layar Admin Terkunci</h2>
+        <p id="adminLockModalDesc">
+          Masukkan kembali Password Admin untuk membuka sesi
+          <strong id="adminLockUserLabel">Admin</strong> tanpa perlu login
+          ulang.
+        </p>
+        <form id="adminUnlockForm" class="stack-form" novalidate>
+          <div class="field">
+            <input
+              type="password"
+              id="adminUnlockPassword"
+              class="input"
+              required
+              autocomplete="current-password"
+              aria-label="Password Admin"
+              placeholder="Masukkan Password Admin"
+            />
+          </div>
+          <div class="form-error" id="adminUnlockError" hidden></div>
+          <button
+            type="submit"
+            class="btn btn-primary btn-block"
+            id="adminUnlockSubmitBtn"
+          >
+            Buka Kunci Layar
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-block"
+            id="adminLockSwitchBtn"
+          >
+            Keluar / Ganti Akun
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <script src="ui-breadcrumb.js?v=20261213a"></script>
+    <script src="ui-chart.js?v=20261215a"></script>
+    <script src="ui-dropdown-menu.js?v=20261215a"></script>
+    <script src="ui-select.js?v=20261210m"></script>
+    <script src="ui-toast.js?v=20261215a"></script>
+    <script src="ui-forgot-password.js?v=20261215a"></script>
+    <script src="thermal-printer.js?v=20261213a"></script>
+    <script src="admin.js?v=20261215b"></script>
+  </body>
+</html>

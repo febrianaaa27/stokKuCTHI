@@ -1,0 +1,23 @@
+# Environment & secrets (NEVER commit credentials)
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+
+# Runtime local database & generated secrets
+data/
+
+# Dependencies & Next.js build artifacts
+node_modules/
+next-app/node_modules/
+next-app/.next/
+next-app/out/
+next-app/next-env.d.ts
+*.tsbuildinfo
+
+# Logs, OS & temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

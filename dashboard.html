@@ -1,0 +1,2018 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      Dashboard Staf &amp; Sales — StokKu POS Lapangan &amp; Cek Stok
+    </title>
+    <meta
+      name="description"
+      content="Dashboard operasional Staf/Sales StokKu: cek stok toko aktif real-time, catat stok terjual &amp; setoran, serta cetak nota termal Bluetooth 58mm/80mm."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="dashboard.css?v=20261213b" />
+    <link rel="stylesheet" href="ui-breadcrumb.css?v=20261210n" />
+    <link rel="stylesheet" href="ui-chart.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-dropdown-menu.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-forgot-password.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-login.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-select.css?v=20261210n" />
+    <link rel="stylesheet" href="ui-table.css?v=20261210n" />
+    <link rel="stylesheet" href="ui-toast.css?v=20261215a" />
+  </head>
+
+  <body>
+    <a class="skip-link" href="#salesMain">Langsung ke konten utama</a>
+
+    <!-- INITIAL SALES ENTRY GATE (SHADCN LOGIN-01) -->
+    <main class="auth-screen ui-login-screen" id="salesAuthGate">
+      <div class="ui-login-container">
+        <div class="ui-login-stack">
+          <section
+            class="ui-login-card"
+            data-slot="card"
+            aria-labelledby="salesAuthTitle"
+          >
+            <div data-slot="card-header">
+              <div class="ui-login-brand">
+                <span class="ui-login-brand-mark" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                    <rect width="28" height="28" rx="7" fill="#1D4ED8" />
+                    <path
+                      d="M7.5 9.5L14 6L20.5 9.5V16.5L14 20L7.5 16.5V9.5Z"
+                      stroke="#FFFFFF"
+                      stroke-width="1.75"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d="M7.5 9.5L14 13L20.5 9.5"
+                      stroke="#FFFFFF"
+                      stroke-width="1.5"
+                      stroke-linejoin="round"
+                    />
+                    <path d="M14 13V20" stroke="#FFFFFF" stroke-width="1.5" />
+                    <path
+                      d="M10.5 22.5H17.5"
+                      stroke="#38BDF8"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </span>
+                <span class="ui-login-brand-name">StokKu POS</span>
+                <span class="ui-login-role-pill">Staf &amp; Sales</span>
+              </div>
+              <h1 id="salesAuthTitle" data-slot="card-title">
+                Masuk ke Akun Sales
+              </h1>
+              <p data-slot="card-description">
+                Masukkan username dan PIN sales yang sudah didaftarkan oleh
+                Admin.
+              </p>
+            </div>
+
+            <div data-slot="card-content">
+              <form id="salesEntryForm" novalidate>
+                <div data-slot="field-group">
+                  <div data-slot="field" id="salesUsernameField">
+                    <label for="salesUsernameInput" data-slot="field-label"
+                      >Username Sales</label
+                    >
+                    <input
+                      type="text"
+                      id="salesUsernameInput"
+                      data-slot="input"
+                      placeholder="contoh: rina.sales"
+                      required
+                      autocomplete="username"
+                    />
+                  </div>
+
+                  <div data-slot="field" id="salesPinField">
+                    <div class="ui-field-header">
+                      <label for="salesPinInput" data-slot="field-label"
+                        >PIN Sales (min. 4 angka)</label
+                      >
+                      <button
+                        type="button"
+                        class="ui-login-forgot-link"
+                        id="salesForgotPinBtn"
+                      >
+                        Lupa PIN Sales?
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      pattern="[0-9]*"
+                      id="salesPinInput"
+                      data-slot="input"
+                      class="input-pin-masked"
+                      placeholder="Masukkan PIN Sales"
+                      required
+                      autocomplete="current-password"
+                    />
+                  </div>
+
+                  <div
+                    role="alert"
+                    data-slot="field-error"
+                    id="salesLoginError"
+                    hidden
+                  ></div>
+
+                  <div data-slot="field" class="ui-field-actions">
+                    <button
+                      type="submit"
+                      data-slot="button"
+                      class="ui-login-btn-primary"
+                      id="salesLoginBtn"
+                    >
+                      Masuk ke Dashboard Sales
+                    </button>
+                    <a
+                      href="admin.html"
+                      data-slot="button"
+                      class="ui-login-btn-outline"
+                      >Masuk sebagai Admin →</a
+                    >
+                    <p data-slot="field-description">
+                      Akun &amp; email verifikasi Sales dikelola oleh
+                      <a href="admin.html">Administrator</a>.
+                    </p>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <div class="app-shell" data-sidebar-state="expanded" id="salesShell" hidden>
+      <!-- SIDEBAR-07: COLLAPSIBLE ICON RAIL + TEAM SWITCHER + NAV GROUPS + NAV USER -->
+      <aside
+        class="sidebar"
+        id="sidebar"
+        data-collapsible="icon"
+        aria-label="Menu Staf Lapangan"
+      >
+        <div class="sidebar-header">
+          <div class="team-switcher" id="teamSwitcher">
+            <button
+              type="button"
+              class="team-switcher-btn"
+              id="teamSwitcherBtn"
+              aria-expanded="false"
+              aria-haspopup="menu"
+              title="Ganti Toko Kerja Aktif"
+            >
+              <span class="team-logo" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 28 28" fill="none">
+                  <path
+                    d="M7.5 9.5L14 6L20.5 9.5V16.5L14 20L7.5 16.5V9.5Z"
+                    stroke="#FFFFFF"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M7.5 9.5L14 13L20.5 9.5"
+                    stroke="#38BDF8"
+                    stroke-width="1.75"
+                    stroke-linejoin="round"
+                  />
+                  <path d="M14 13V20" stroke="#38BDF8" stroke-width="1.75" />
+                </svg>
+              </span>
+              <span class="team-meta">
+                <strong id="teamSwitcherName">StokKu POS</strong>
+                <small id="teamSwitcherPlan">Memuat toko...</small>
+              </span>
+              <svg
+                class="chevrons-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m7 15 5 5 5-5" />
+                <path d="m7 9 5-5 5 5" />
+              </svg>
+            </button>
+            <div
+              class="shadcn-popover team-menu"
+              id="teamSwitcherMenu"
+              role="menu"
+              hidden
+            >
+              <div class="popover-label">Toko Kerja Aktif</div>
+              <div id="teamSwitcherList"></div>
+              <div class="popover-sep"></div>
+              <a href="admin.html" class="popover-item" role="menuitem"
+                >Dashboard Admin →</a
+              >
+            </div>
+            <label for="activeWorkStoreSelect" class="sr-only"
+              >Pilih Toko Kerja Aktif</label
+            >
+            <select id="activeWorkStoreSelect" class="sr-only"></select>
+          </div>
+          <button
+            type="button"
+            class="sidebar-close"
+            id="sidebarCloseBtn"
+            aria-label="Tutup menu"
+          >
+            &times;
+          </button>
+        </div>
+
+        <!-- Sidebar Content: Collapsible Groups -->
+        <div class="sidebar-content">
+          <nav class="sidebar-nav" id="staffNav">
+            <div class="sidebar-group">
+              <button
+                type="button"
+                class="sidebar-group-toggle"
+                data-toggle-group
+                aria-expanded="true"
+              >
+                <span>Platform Kasir</span>
+                <svg
+                  class="group-chevron"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <div class="sidebar-group-items">
+                <button
+                  type="button"
+                  class="nav-item is-active"
+                  data-view="home"
+                  data-tooltip="Beranda Staf"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect width="7" height="9" x="3" y="3" rx="1" />
+                      <rect width="7" height="5" x="14" y="3" rx="1" />
+                      <rect width="7" height="9" x="14" y="12" rx="1" />
+                      <rect width="7" height="5" x="3" y="16" rx="1" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Beranda Staf</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="sales"
+                  data-tooltip="Stok Terjual &amp; Setoran"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="8" cy="21" r="1" />
+                      <circle cx="19" cy="21" r="1" />
+                      <path
+                        d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"
+                      />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Stok Terjual &amp; Setoran</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="manual-sale"
+                  data-tooltip="Penjualan Petani (Manual)"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <line x1="19" x2="19" y1="8" y2="14" />
+                      <line x1="22" x2="16" y1="11" y2="11" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Penjualan Petani (Manual)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="sidebar-group">
+              <button
+                type="button"
+                class="sidebar-group-toggle"
+                data-toggle-group
+                aria-expanded="true"
+              >
+                <span>Inventori &amp; Perangkat</span>
+                <svg
+                  class="group-chevron"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <div class="sidebar-group-items">
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="stores"
+                  data-tooltip="Cek Stok Toko"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"
+                      />
+                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                      <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+                      <path d="M2 7h20" />
+                      <path
+                        d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"
+                      />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Cek Stok Toko</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="my-history"
+                  data-tooltip="Riwayat Setoran"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
+                      />
+                      <path d="M3 3v5h5" />
+                      <path d="M12 7v5l4 2" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Riwayat Setoran</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-item"
+                  data-view="printer"
+                  data-tooltip="Printer &amp; Akun"
+                >
+                  <span class="nav-icon" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <polyline points="6 9 6 2 18 2 18 9" />
+                      <path
+                        d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"
+                      />
+                      <rect width="12" height="8" x="6" y="14" />
+                    </svg>
+                  </span>
+                  <span class="nav-label">Printer &amp; Akun</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <!-- Sidebar Footer: NavUser Profile & Account Menu -->
+        <div class="sidebar-footer">
+          <button
+            type="button"
+            class="nav-user-btn"
+            id="navUserBtn"
+            aria-expanded="false"
+            aria-haspopup="menu"
+          >
+            <span class="avatar ui-avatar" data-slot="avatar" id="staffAvatar"
+              >ST</span
+            >
+            <span class="nav-user-meta">
+              <strong id="staffDisplayName">-</strong>
+              <small id="staffDisplayUsername">@- · Perangkat A07</small>
+            </span>
+            <svg
+              class="chevrons-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m7 15 5 5 5-5" />
+              <path d="m7 9 5-5 5 5" />
+            </svg>
+          </button>
+          <div
+            class="shadcn-popover user-menu ui-dropdown-content"
+            id="navUserMenu"
+            data-slot="dropdown-menu-content"
+            data-side="top"
+            data-align="start"
+            role="menu"
+            hidden
+          >
+            <div class="ui-dropdown-header">
+              <div class="ui-dropdown-header-meta">
+                <strong id="navMenuUserName">-</strong>
+                <small id="navMenuUserSub">@-</small>
+              </div>
+              <span class="badge badge-emerald">SALES</span>
+            </div>
+            <div
+              class="ui-dropdown-separator"
+              data-slot="dropdown-menu-separator"
+              role="separator"
+            ></div>
+            <div
+              class="ui-dropdown-group"
+              data-slot="dropdown-menu-group"
+              role="group"
+            >
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                data-jump="printer"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"
+                  />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+                <span class="ui-dropdown-item-label"
+                  >Akun &amp; PIN / Printer</span
+                >
+              </button>
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                data-jump="my-history"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="20" height="14" x="2" y="5" rx="2" />
+                  <line x1="2" x2="22" y1="10" y2="10" />
+                </svg>
+                <span class="ui-dropdown-item-label"
+                  >Setoran &amp; Riwayat</span
+                >
+              </button>
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                id="salesProfileNotifyNavBtn"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
+                <span class="ui-dropdown-item-label">Notifikasi Stok</span>
+                <span
+                  class="ui-dropdown-item-badge"
+                  id="salesNavBellBadge"
+                  hidden
+                  >0</span
+                >
+              </button>
+              <button
+                type="button"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                id="lockScreenBtn"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span class="ui-dropdown-item-label">Kunci Layar</span>
+              </button>
+            </div>
+            <div
+              class="ui-dropdown-separator"
+              data-slot="dropdown-menu-separator"
+              role="separator"
+            ></div>
+            <div
+              class="ui-dropdown-group"
+              data-slot="dropdown-menu-group"
+              role="group"
+            >
+              <a
+                href="admin.html"
+                class="ui-dropdown-item"
+                data-slot="dropdown-menu-item"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m16 3 4 4-4 4" />
+                  <path d="M20 7H4" />
+                  <path d="m8 21-4-4 4-4" />
+                  <path d="M4 17h16" />
+                </svg>
+                <span class="ui-dropdown-item-label"
+                  >Masuk Dashboard Admin →</span
+                >
+              </a>
+            </div>
+            <div
+              class="ui-dropdown-separator"
+              data-slot="dropdown-menu-separator"
+              role="separator"
+            ></div>
+            <div
+              class="ui-dropdown-group"
+              data-slot="dropdown-menu-group"
+              role="group"
+            >
+              <button
+                type="button"
+                class="ui-dropdown-item is-destructive"
+                data-slot="dropdown-menu-item"
+                id="salesLogoutBtn"
+                role="menuitem"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" x2="9" y1="12" y2="12" />
+                </svg>
+                <span class="ui-dropdown-item-label">Keluar / Ganti Akun</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+      <!-- SIDEBAR INSET MAIN CONTENT -->
+      <div class="app-main">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              type="button"
+              class="sidebar-trigger"
+              id="sidebarTriggerBtn"
+              aria-label="Toggle Sidebar"
+              title="Toggle Sidebar (Ctrl+B)"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M9 3v18" />
+              </svg>
+            </button>
+            <span class="topbar-sep" aria-hidden="true"></span>
+            <div class="topbar-breadcrumb-wrap">
+              <nav
+                class="ui-breadcrumb"
+                id="staffBreadcrumbNav"
+                aria-label="breadcrumb"
+                data-slot="breadcrumb"
+              >
+                <ol class="ui-breadcrumb-list" data-slot="breadcrumb-list">
+                  <li class="ui-breadcrumb-item" data-slot="breadcrumb-item">
+                    <button
+                      type="button"
+                      class="ui-breadcrumb-link"
+                      id="breadcrumbHomeBtn"
+                      data-slot="breadcrumb-link"
+                    >
+                      StokKu POS
+                    </button>
+                  </li>
+                  <li
+                    class="ui-breadcrumb-separator"
+                    role="presentation"
+                    aria-hidden="true"
+                    data-slot="breadcrumb-separator"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </li>
+                  <li class="ui-breadcrumb-item" data-slot="breadcrumb-item">
+                    <span
+                      class="ui-breadcrumb-page"
+                      id="breadcrumbCurrentPage"
+                      role="link"
+                      aria-disabled="true"
+                      aria-current="page"
+                      data-slot="breadcrumb-page"
+                      >Beranda Staf Lapangan</span
+                    >
+                  </li>
+                </ol>
+              </nav>
+              <h1 class="sr-only" id="pageTitle">Beranda Staf Lapangan</h1>
+              <p class="page-subtitle" id="pageSubtitle">
+                Pantau stok toko aktif, catat stok keluar &amp; cetak nota cepat
+              </p>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <div class="last-sync-meta">
+              <span>Update:</span>
+              <strong id="lastSyncTime">--:--:--</strong>
+            </div>
+            <button
+              type="button"
+              class="conn-pill printer-pill is-unpaired"
+              id="printerTopbarPill"
+              title="Status pairing perangkat printer RPP02N — klik untuk pairing"
+            >
+              <span class="conn-dot"></span>
+              <span id="printerTopbarLabel">Printer: Belum Pair</span>
+            </button>
+            <div
+              class="conn-pill is-online"
+              id="connStatusPill"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="conn-dot"></span>
+              <span id="connLabel">Online · Real-Time</span>
+            </div>
+            <div id="topbarProfileMount" class="topbar-profile-mount"></div>
+          </div>
+        </header>
+
+        <div
+          class="toast-region ui-toaster"
+          id="toastRegion"
+          data-slot="toast-viewport"
+          aria-live="polite"
+          aria-label="Notifikasi"
+        ></div>
+
+        <!-- REVOKED SESSION NOTICE (IF DEACTIVATED BY ADMIN - NFR-S3) -->
+        <div class="revoked-banner" id="revokedBanner" hidden>
+          <div>
+            <strong>Sesi Dicabut (Akun Nonaktif):</strong>
+            <span
+              >Akun petugas ini dinonaktifkan oleh Admin. Masuk menggunakan
+              username sales aktif lainnya.</span
+            >
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline"
+            id="revokedBackToLoginBtn"
+          >
+            Ganti Akun Sales
+          </button>
+        </div>
+
+        <main class="dash-content" id="salesMain">
+          <!-- VIEW 1: STAFF HOME -->
+          <section class="dash-view is-active" id="view-home">
+            <div class="sales-store-banner" id="homeStoreBar">
+              <div class="sales-store-banner-top">
+                <div>
+                  <span class="banner-kicker">PILIH TOKO KERJA AKTIF</span>
+                  <strong id="homeSelectedStoreBanner">-</strong>
+                </div>
+                <div class="home-hero-actions">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm home-hero-btn"
+                    id="homeHeroSalesBtn"
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="8" cy="21" r="1" />
+                      <circle cx="19" cy="21" r="1" />
+                      <path
+                        d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"
+                      />
+                    </svg>
+                    <span>Stok Terjual</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-accent btn-sm home-hero-btn"
+                    id="homeHeroManualBtn"
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <line x1="19" x2="19" y1="8" y2="14" />
+                      <line x1="22" x2="16" y1="11" y2="11" />
+                    </svg>
+                    <span>Penjualan Manual</span>
+                  </button>
+                </div>
+              </div>
+              <div
+                class="sales-store-pills"
+                id="homeStorePills"
+                role="group"
+                aria-label="Daftar toko aktif"
+              ></div>
+            </div>
+
+            <div class="kpi-grid">
+              <article class="kpi-card">
+                <span class="kpi-label">Stok di Toko Kerja Aktif</span>
+                <strong class="kpi-value" id="kpiActiveStoreStock">0</strong>
+                <span class="kpi-foot" id="kpiActiveStoreName">-</span>
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Tagihan Setoran Saya</span>
+                <strong class="kpi-value" id="kpiMySalesAmount">Rp 0</strong>
+                <span class="kpi-foot" id="kpiMySalesCount"
+                  >0 nota setoran</span
+                >
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Unit Terjual &amp; Disetor</span>
+                <strong class="kpi-value" id="kpiMyStockOutUnits"
+                  >0 unit</strong
+                >
+                <span class="kpi-foot">Total unit keluar dari toko</span>
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Penjualan Manual Petani</span>
+                <strong class="kpi-value" id="kpiMyManualAmount">Rp 0</strong>
+                <span class="kpi-foot" id="kpiMyManualCount"
+                  >0 nota · 0 unit</span
+                >
+              </article>
+            </div>
+
+            <div class="two-col-grid two-col-grid--home">
+              <!-- Active Store Stock Snapshot -->
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Stok Produk di <span id="homeStoreTitle">Toko Aktif</span>
+                    </h2>
+                    <p id="homeStoreStockSubtitle">
+                      Read-only · Penambahan stok hanya oleh Admin
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    id="toggleHomeStockBtn"
+                    aria-pressed="false"
+                    hidden
+                  >
+                    Lihat Semua (0)
+                  </button>
+                </div>
+                <div class="table-wrap ui-table-container">
+                  <table class="data-table ui-table">
+                    <thead class="ui-table-header">
+                      <tr class="ui-table-row">
+                        <th class="ui-table-head col-hide-mobile">Kode</th>
+                        <th class="ui-table-head">Produk</th>
+                        <th class="ui-table-head text-right">Harga Setoran</th>
+                        <th class="ui-table-head text-right">Sisa Stok</th>
+                        <th class="ui-table-head text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody
+                      id="homeStoreStockBody"
+                      class="ui-table-body"
+                    ></tbody>
+                  </table>
+                </div>
+                <div class="home-stock-footer" id="homeStoreStockFooter" hidden>
+                  <span id="homeStoreStockSummary"></span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    id="toggleHomeStockFooterBtn"
+                  >
+                    Lihat Semua Produk
+                  </button>
+                </div>
+              </div>
+
+              <!-- My Recent Transactions -->
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Riwayat Nota 1 Bulan Terakhir</h2>
+                    <p>
+                      Selalu menampilkan seluruh nota setoran toko &amp;
+                      penjualan petani dalam 1 bulan terakhir
+                    </p>
+                  </div>
+                  <span class="badge badge-emerald" id="homeRecentCountBadge"
+                    >0 nota</span
+                  >
+                </div>
+                <div id="homeRecentTxList" class="mini-tx-list"></div>
+              </div>
+            </div>
+
+            <div id="homeMonthlyChartMount" style="margin-top: 1.15rem"></div>
+          </section>
+
+          <!-- VIEW 2: KELUARKAN STOK TERJUAL & SETORAN TOKO -->
+          <section class="dash-view" id="view-sales">
+            <div class="sales-store-banner">
+              <div class="sales-store-banner-top">
+                <div>
+                  <span class="banner-kicker"
+                    >1. PILIH TOKO ASAL STOK TERJUAL &amp; SETORAN</span
+                  >
+                  <strong id="salesBannerStoreName">-</strong>
+                </div>
+              </div>
+              <div
+                class="sales-store-pills"
+                id="salesStoreQuickPills"
+                role="group"
+                aria-label="Daftar toko aktif"
+              ></div>
+            </div>
+
+            <div class="sales-grid">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Produk di Toko</h2>
+                    <p>
+                      Klik kotak produk untuk menambahkan stok terjual &amp;
+                      menagih setoran per pcs (Enter di pencarian untuk SKU
+                      tunggal)
+                    </p>
+                  </div>
+                  <input
+                    type="search"
+                    id="salesProductSearch"
+                    class="input input-sm"
+                    placeholder="Cari nama atau kode SKU..."
+                  />
+                </div>
+                <div class="sales-product-grid" id="salesProductGrid"></div>
+              </div>
+
+              <div class="panel cart-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Daftar Stok Terjual &amp; Setoran</h2>
+                    <p>
+                      Nominal dihitung dari harga &amp; diskon per pcs · Draf
+                      tersimpan 24 jam
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    id="clearCartBtn"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+
+                <div class="field" style="margin-bottom: 0.85rem">
+                  <label for="salesBuyerInput"
+                    >Penyetor / PIC Toko (opsional)</label
+                  >
+                  <input
+                    type="text"
+                    id="salesBuyerInput"
+                    class="input"
+                    placeholder="Kosongkan untuk pakai nama PIC Toko"
+                  />
+                </div>
+
+                <div id="cartList" class="cart-list"></div>
+
+                <div class="cart-footer">
+                  <div
+                    class="cart-total-row is-discount"
+                    id="cartDiscountRow"
+                    hidden
+                  >
+                    <span>Total Potongan Diskon / Pcs</span>
+                    <strong id="cartDiscountAmount">Rp 0</strong>
+                  </div>
+                  <div class="cart-total-row">
+                    <span>Total Tagihan Setoran Toko</span>
+                    <strong id="cartTotalAmount">Rp 0</strong>
+                  </div>
+                  <div class="form-error" id="cartErrorBox" hidden></div>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-lg btn-block"
+                    id="completeSaleBtn"
+                    disabled
+                  >
+                    Verifikasi &amp; Buat Nota Setoran
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 3.5: DIRECT MANUAL FARMER SALE (NON-STOCK) -->
+          <section class="dash-view" id="view-manual-sale">
+            <div class="manual-hero-banner">
+              <div class="manual-hero-left">
+                <span class="manual-hero-icon" aria-hidden="true">
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <line x1="19" x2="19" y1="8" y2="14" />
+                    <line x1="22" x2="16" y1="11" y2="11" />
+                  </svg>
+                </span>
+                <div>
+                  <span class="banner-kicker"
+                    >PENJUALAN LANGSUNG KE PETANI INDIVIDU</span
+                  >
+                  <strong class="manual-hero-title"
+                    >Semua Produk Aktif Tersedia &middot; Diskon &amp; Bonus
+                    Gratis Produk</strong
+                  >
+                  <p class="manual-hero-sub">
+                    Transaksi langsung tanpa memotong stok toko · Data pembeli
+                    diinput manual
+                  </p>
+                </div>
+              </div>
+              <div class="manual-hero-badges">
+                <span class="badge badge-emerald">Non-Stok Toko</span>
+                <span class="badge badge-neutral">Nota Thermal Siap</span>
+              </div>
+            </div>
+
+            <div class="sales-grid">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Semua Produk Tersedia</h2>
+                    <p>
+                      Klik kotak produk mana saja untuk menambahkan ke pembelian
+                      petani (+1 per klik)
+                    </p>
+                  </div>
+                  <input
+                    type="search"
+                    id="manualProductSearch"
+                    class="input input-sm"
+                    placeholder="Cari nama atau kode SKU..."
+                  />
+                </div>
+                <div class="sales-product-grid" id="manualProductGrid"></div>
+              </div>
+
+              <div class="panel cart-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Nota Penjualan Petani</h2>
+                    <p>
+                      Isi data pembeli manual · Atur diskon atau tambah produk
+                      gratis
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline"
+                    id="clearManualCartBtn"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+
+                <div class="buyer-fields-box">
+                  <div class="form-row-2">
+                    <div class="field">
+                      <label for="manualBuyerName"
+                        >Nama Pembeli (Petani) *</label
+                      >
+                      <input
+                        type="text"
+                        id="manualBuyerName"
+                        class="input"
+                        maxlength="100"
+                        required
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="manualBuyerPhone">No. Telepon / WA *</label>
+                      <input
+                        type="tel"
+                        id="manualBuyerPhone"
+                        class="input"
+                        maxlength="20"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div class="field" style="margin-top: 0.55rem">
+                    <label for="manualBuyerAddress">Alamat Pembeli *</label>
+                    <textarea
+                      id="manualBuyerAddress"
+                      class="input"
+                      rows="2"
+                      maxlength="250"
+                      required
+                    ></textarea>
+                  </div>
+                  <div class="field" style="margin-top: 0.55rem">
+                    <label for="manualSaleNote"
+                      >Catatan Tambahan (opsional)</label
+                    >
+                    <input
+                      type="text"
+                      id="manualSaleNote"
+                      class="input"
+                      maxlength="200"
+                    />
+                  </div>
+                </div>
+
+                <div id="manualCartList" class="cart-list"></div>
+
+                <div class="cart-footer">
+                  <div
+                    class="cart-total-row is-discount"
+                    id="manualCartDiscountRow"
+                    hidden
+                  >
+                    <span>Total Potongan Diskon</span>
+                    <strong id="manualCartDiscountAmount">Rp 0</strong>
+                  </div>
+                  <div
+                    class="cart-total-row is-gratis"
+                    id="manualCartGratisRow"
+                    hidden
+                  >
+                    <span>Nilai Bonus Produk Gratis</span>
+                    <strong id="manualCartGratisAmount">Rp 0</strong>
+                  </div>
+                  <div class="cart-total-row">
+                    <span>Total Bayar Pembeli</span>
+                    <strong id="manualCartTotalAmount">Rp 0</strong>
+                  </div>
+                  <div class="form-error" id="manualCartErrorBox" hidden></div>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-lg btn-block"
+                    id="completeManualSaleBtn"
+                    disabled
+                  >
+                    Verifikasi &amp; Buat Nota Petani
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 4: STORES & STOCK CHECK (F3) -->
+          <section class="dash-view" id="view-stores">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Daftar Toko Aktif</h2>
+                  <p>Toko nonaktif disembunyikan otomatis dari akun User</p>
+                </div>
+              </div>
+
+              <div class="filter-bar">
+                <input
+                  type="search"
+                  id="storeSearchInput"
+                  class="input"
+                  placeholder="Cari nama toko atau lokasi..."
+                />
+                <select id="storeRegionFilter" class="input">
+                  <option value="all">Semua Wilayah</option>
+                </select>
+              </div>
+
+              <div id="salesStoresChartMount" style="margin-top: 0.9rem"></div>
+
+              <div class="stores-layout">
+                <div class="store-list-col" id="activeStoresList"></div>
+                <div class="store-detail-col" id="activeStoreDetail"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 5: MY TRANSACTIONS HISTORY -->
+          <section class="dash-view" id="view-my-history">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Riwayat Nota &amp; Transaksi Saya</h2>
+                  <p>
+                    Menampilkan riwayat nota milik
+                    <strong id="historyOwnerLabel">-</strong> · Periode aktif:
+                    <span class="badge badge-emerald" id="myTxPeriodBadge"
+                      >1 Bulan Terakhir</span
+                    >
+                    · Cetak ulang menandai <code>SALINAN</code>
+                  </p>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
+                  <select id="myTxPeriodFilter" class="input input-sm">
+                    <option value="1m" selected>1 Bulan Terakhir</option>
+                    <option value="all">Semua Riwayat</option>
+                  </select>
+                  <select id="myTxStoreFilter" class="input input-sm">
+                    <option value="all">Semua Toko Aktif</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap ui-table-container">
+                <table class="data-table ui-table">
+                  <caption class="ui-table-caption">
+                    Daftar nota transaksi &amp; setoran toko milik Anda.
+                  </caption>
+                  <thead class="ui-table-header">
+                    <tr class="ui-table-row">
+                      <th class="ui-table-head w-invoice">No. Nota</th>
+                      <th class="ui-table-head">Waktu</th>
+                      <th class="ui-table-head">Toko</th>
+                      <th class="ui-table-head">Penyetor</th>
+                      <th class="ui-table-head">Status</th>
+                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head text-right">Total</th>
+                      <th class="ui-table-head text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="myTxBody" class="ui-table-body"></tbody>
+                  <tfoot id="myTxFooter" class="ui-table-footer"></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel" style="margin-top: 1.25rem">
+              <div class="panel-head">
+                <div>
+                  <h2>Riwayat Penjualan Petani (Manual / Non-Stok)</h2>
+                  <p>
+                    Menampilkan nota penjualan langsung ke petani milik
+                    <strong id="historyManualOwnerLabel">-</strong> · Cetak
+                    ulang menandai <code>SALINAN</code>
+                  </p>
+                </div>
+              </div>
+              <div class="table-wrap ui-table-container">
+                <table class="data-table ui-table">
+                  <caption class="ui-table-caption">
+                    Daftar nota penjualan produk manual kepada petani individu.
+                  </caption>
+                  <thead class="ui-table-header">
+                    <tr class="ui-table-row">
+                      <th class="ui-table-head w-invoice">No. Nota</th>
+                      <th class="ui-table-head">Waktu</th>
+                      <th class="ui-table-head">Pembeli &amp; Telp</th>
+                      <th class="ui-table-head">Alamat</th>
+                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head text-right">
+                        Total &amp; Bonus
+                      </th>
+                      <th class="ui-table-head text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="myManualSalesBody" class="ui-table-body"></tbody>
+                  <tfoot
+                    id="myManualSalesFooter"
+                    class="ui-table-footer"
+                  ></tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 6: PRINTER BLUETOOTH & SELF-SERVICE ACCOUNT (F5 & NFR-S2) -->
+          <section class="dash-view" id="view-printer">
+            <div class="two-col-grid">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Pengaturan Printer Termal Bluetooth</h2>
+                    <p>Disimpan per perangkat · Profil SPP (RFCOMM)</p>
+                  </div>
+                </div>
+                <div class="stack-form">
+                  <div class="printer-pairing-card" id="printerPairingCard">
+                    <div class="printer-pairing-head">
+                      <div>
+                        <span class="badge badge-amber" id="printerPairingBadge"
+                          >Belum Di-Pairing</span
+                        >
+                        <strong
+                          id="printerPairedDeviceTitle"
+                          style="display: block; margin-top: 0.35rem"
+                          >Belum ada perangkat printer yang dipairing</strong
+                        >
+                        <small
+                          id="printerPairedDeviceMeta"
+                          style="color: var(--ink-muted); display: block"
+                          >Lakukan pairing terlebih dahulu ke printer RPP02N
+                          (Bluetooth BLE, USB COM, atau Bluetooth SPP/RawBT)
+                          sebelum mencetak nota.</small
+                        >
+                      </div>
+                    </div>
+                    <div class="printer-pair-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-primary"
+                        id="pairBleBtn"
+                      >
+                        Pair Bluetooth (BLE)
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="pairSerialBtn"
+                      >
+                        Pair Kabel USB / COM
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="pairClassicToggleBtn"
+                      >
+                        Pair BT Klasik / RawBT / OS
+                      </button>
+                    </div>
+                    <div id="classicPairBox" class="classic-pair-box" hidden>
+                      <label
+                        for="classicDeviceNameInput"
+                        style="
+                          font-size: 0.76rem;
+                          font-weight: 700;
+                          display: block;
+                          margin-bottom: 0.25rem;
+                        "
+                        >Nama Perangkat / Printer yang Sudah Di-Pair di HP atau
+                        PC</label
+                      >
+                      <p
+                        style="
+                          font-size: 0.73rem;
+                          color: var(--ink-secondary);
+                          margin: 0 0 0.5rem;
+                        "
+                      >
+                        Untuk RPP02N Bluetooth Klasik (SPP): pair dulu di
+                        Setelan Bluetooth Android/Windows (PIN
+                        <code>0000</code> atau <code>1234</code>), lalu
+                        konfirmasi di bawah.
+                      </p>
+                      <div style="display: flex; gap: 0.4rem; flex-wrap: wrap">
+                        <input
+                          type="text"
+                          id="classicDeviceNameInput"
+                          class="input input-sm"
+                          value="RPP02N"
+                          maxlength="60"
+                          placeholder="Nama device Bluetooth / printer"
+                          style="flex: 1; min-width: 140px"
+                        />
+                        <select
+                          id="classicTransportChoice"
+                          class="input input-sm"
+                        >
+                          <option value="rawbt">RawBT Android (SPP)</option>
+                          <option value="system_print">
+                            Driver Sistem OS (PC / Android)
+                          </option>
+                        </select>
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-primary"
+                          id="confirmClassicPairBtn"
+                        >
+                          Simpan Pairing ✓
+                        </button>
+                      </div>
+                    </div>
+                    <div
+                      class="printer-pair-manage"
+                      id="printerPairManageRow"
+                      hidden
+                    >
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="reconnectPrinterBtn"
+                      >
+                        Sambungkan Ulang
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline"
+                        id="unpairPrinterBtn"
+                        style="color: var(--color-error); border-color: #fca5a5"
+                      >
+                        Putus / Hapus Pairing
+                      </button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="pairedPrinterSelect"
+                      >Printer Default Terpasang</label
+                    >
+                    <select id="pairedPrinterSelect" class="input">
+                      <option value="RPP02N Portable 58mm (Bluetooth / USB)">
+                        RPP02N Portable 58mm (Bluetooth / USB)
+                      </option>
+                      <option value="Printer Thermal 80mm (Bluetooth / USB)">
+                        Printer Thermal 80mm (Bluetooth / USB)
+                      </option>
+                      <option value="EPSON TM-P20II (BT-SPP)">
+                        EPSON TM-P20II (BT-SPP)
+                      </option>
+                      <option value="Xprinter XP-58IIH">
+                        Xprinter XP-58IIH
+                      </option>
+                      <option value="BellaV ZCS-103 Portable">
+                        BellaV ZCS-103 Portable
+                      </option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="printerTransportSelect"
+                      >Metode Koneksi / Cetak (ESC/POS RPP02N)</label
+                    >
+                    <select id="printerTransportSelect" class="input">
+                      <option value="system_print">
+                        Cetak Sistem / Driver 58mm (PC &amp; Android)
+                      </option>
+                      <option value="rawbt">
+                        RawBT Android (Bluetooth SPP Klasik RPP02N)
+                      </option>
+                      <option value="web_bluetooth">
+                        Bluetooth BLE Langsung (Web Bluetooth)
+                      </option>
+                      <option value="web_serial">
+                        Kabel USB / Virtual COM 9600 bps (Web Serial)
+                      </option>
+                    </select>
+                    <small
+                      id="printerHardwareStatus"
+                      style="
+                        font-size: 0.74rem;
+                        color: var(--ink-muted);
+                        display: block;
+                        margin-top: 0.25rem;
+                      "
+                      >Profil aktif: 58mm · 32 kolom ESC/POS · area cetak 48mm
+                      (384 dots)</small
+                    >
+                  </div>
+                  <div class="field">
+                    <label>Lebar Kertas (Kolom ESC/POS)</label>
+                    <div
+                      class="paper-switch"
+                      role="group"
+                      aria-label="Pilih lebar kertas default"
+                    >
+                      <button
+                        type="button"
+                        class="paper-btn is-active"
+                        data-device-paper="58"
+                      >
+                        58mm (32 kolom)
+                      </button>
+                      <button
+                        type="button"
+                        class="paper-btn"
+                        data-device-paper="80"
+                      >
+                        80mm (48 kolom)
+                      </button>
+                    </div>
+                  </div>
+                  <label class="toggle-inline">
+                    <input type="checkbox" id="btPermissionToggle" checked />
+                    <span
+                      >Izin Bluetooth Android 12+
+                      (<code>BLUETOOTH_CONNECT</code>) Diberikan</span
+                    >
+                  </label>
+                  <label class="toggle-inline">
+                    <input type="checkbox" id="requirePairingToggle" checked />
+                    <span
+                      >Wajib pairing ke perangkat printer terlebih dahulu
+                      sebelum cetak nota</span
+                    >
+                  </label>
+                  <div class="form-actions">
+                    <button
+                      type="button"
+                      class="btn btn-outline"
+                      id="connectPrinterHardwareBtn"
+                    >
+                      Pair / Hubungkan Cepat
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      id="testPrintBtn"
+                    >
+                      Cetak Uji (Test Print)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Keamanan PIN Akun Sendiri</h2>
+                    <p>
+                      Staf Sales menggunakan PIN angka minimal 4 digit untuk
+                      keamanan akun dan buka kunci layar
+                    </p>
+                  </div>
+                </div>
+                <form id="changePasswordForm" class="stack-form" novalidate>
+                  <div class="field">
+                    <label for="oldPasswordInput">PIN Saat Ini</label>
+                    <input
+                      type="text"
+                      id="oldPasswordInput"
+                      class="input input-pin-masked"
+                      inputmode="numeric"
+                      pattern="[0-9]*"
+                      autocomplete="off"
+                      autocorrect="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="newPasswordInput"
+                      >PIN Baru (Min. 4 Angka)</label
+                    >
+                    <input
+                      type="text"
+                      id="newPasswordInput"
+                      class="input input-pin-masked"
+                      inputmode="numeric"
+                      minlength="4"
+                      pattern="[0-9]*"
+                      autocomplete="off"
+                      autocorrect="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      required
+                    />
+                    <small style="font-size: 0.73rem; color: var(--ink-muted)"
+                      >Hanya angka 0-9, minimal 4 digit.</small
+                    >
+                  </div>
+                  <div class="form-actions">
+                    <button type="submit" class="btn btn-outline">
+                      Ganti PIN Saya
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-accent"
+                      id="lockScreenBtn2"
+                    >
+                      Kunci Layar Sekarang
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- MODAL: KELUARKAN STOK NON-PENJUALAN (F3) -->
+    <div class="modal-backdrop" id="stockOutModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stockOutModalTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <h2 id="stockOutModalTitle">Catat Stok Keluar (Non-Penjualan)</h2>
+            <small id="stockOutStoreSubtitle" style="color: var(--ink-muted)">
+              Pengeluaran stok fisik (retur, barang rusak, atau sampel)
+            </small>
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="stockOutModal"
+            aria-label="Tutup dialog"
+          >
+            &times;
+          </button>
+        </div>
+        <form id="stockOutForm" class="stack-form">
+          <div class="field">
+            <label for="stockOutProductSelect">Produk *</label>
+            <select id="stockOutProductSelect" class="input" required></select>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="stockOutQtyInput">Jumlah Keluar *</label>
+              <input
+                type="number"
+                id="stockOutQtyInput"
+                class="input mono"
+                min="1"
+                step="1"
+                value="1"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="stockOutTypeSelect">Jenis Pengeluaran *</label>
+              <select id="stockOutTypeSelect" class="input" required>
+                <option value="Pengambilan">Pengambilan Internal</option>
+                <option value="Retur ke Pusat">Retur ke Pusat</option>
+                <option value="Barang Rusak">Barang Rusak / Kedaluwarsa</option>
+                <option value="Sampel">Sampel Promosi</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="stockOutNoteInput">Catatan (opsional)</label>
+            <input
+              type="text"
+              id="stockOutNoteInput"
+              class="input"
+              maxlength="200"
+              placeholder="Alasan pengeluaran stok..."
+            />
+          </div>
+          <div class="form-error" id="stockOutFormError" hidden></div>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-outline"
+              data-close-modal="stockOutModal"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              id="submitStockOutBtn"
+            >
+              Simpan Stok Keluar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: VERIFIKASI SEBELUM PEMBUATAN NOTA -->
+    <div class="modal-backdrop" id="saleConfirmModal" hidden>
+      <div
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="saleConfirmModalTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <h2 id="saleConfirmModalTitle">
+              Verifikasi Stok Terjual &amp; Setoran
+            </h2>
+            <small id="saleConfirmModalSubtitle" style="color: var(--ink-muted)"
+              >Periksa kembali produk terjual, diskon per pcs, dan tagihan
+              setoran toko sebelum stok dikurangi.</small
+            >
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="saleConfirmModal"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="confirm-meta-box" id="saleConfirmMeta"></div>
+        <div class="confirm-item-list" id="saleConfirmItems"></div>
+        <div class="confirm-totals-box" id="saleConfirmTotals"></div>
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-outline"
+            data-close-modal="saleConfirmModal"
+          >
+            Kembali / Ubah
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            id="confirmCreateReceiptBtn"
+          >
+            Ya, Keluarkan Stok &amp; Buat Nota
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: SALE SUCCESS & THERMAL RECEIPT PREVIEW (F4-AC6 & F5) -->
+    <div class="modal-backdrop" id="receiptModal" hidden>
+      <div
+        class="modal-card modal-receipt"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="receiptModalTitle"
+      >
+        <div class="modal-head">
+          <div>
+            <nav
+              class="ui-breadcrumb ui-breadcrumb--sm"
+              id="receiptModalBreadcrumb"
+              aria-label="breadcrumb"
+              data-slot="breadcrumb"
+              style="margin-bottom: 0.25rem"
+              hidden
+            ></nav>
+            <h2 id="receiptModalTitle">
+              Transaksi Berhasil &amp; Pratinjau Nota
+            </h2>
+            <small
+              id="receiptSuccessSub"
+              style="color: var(--accent-emerald); font-weight: 700"
+              >Stok berkurang atomik · Nota siap dicetak</small
+            >
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            data-close-modal="receiptModal"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="receipt-controls">
+          <div class="paper-switch" role="group" aria-label="Lebar Kertas">
+            <button
+              type="button"
+              class="paper-btn is-active"
+              data-modal-paper="58"
+            >
+              58mm (32 kol)
+            </button>
+            <button type="button" class="paper-btn" data-modal-paper="80">
+              80mm (48 kol)
+            </button>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.4rem;
+              flex-wrap: wrap;
+            "
+          >
+            <select
+              id="modalPrinterTransportSelect"
+              class="input input-sm"
+              aria-label="Metode Cetak Thermal"
+            >
+              <option value="system_print">Driver / Dialog OS (58mm)</option>
+              <option value="rawbt">RawBT Android (SPP)</option>
+              <option value="web_bluetooth">Bluetooth BLE RPP02N</option>
+              <option value="web_serial">USB / COM 9600 bps</option>
+            </select>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="modalConnectPrinterBtn"
+            >
+              Pair / Hubungkan RPP02N
+            </button>
+          </div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="printerFaultToggle" />
+            <span>Simulasi Printer Terputus / Kertas Habis</span>
+          </label>
+        </div>
+
+        <div class="printer-status-bar" id="printerStatusBar">
+          <span class="conn-dot"></span>
+          <span id="printerStatusText">Bluetooth SPP Terhubung</span>
+        </div>
+
+        <div class="printer-error-box" id="printerErrorBox" hidden>
+          <strong id="printerErrorTitle">Printer tidak terhubung</strong>
+          <p id="printerErrorDesc">
+            Transaksi tetap aman tersimpan. Sambungkan kembali printer Bluetooth
+            default atau pilih perangkat lain.
+          </p>
+          <div class="printer-error-actions" id="printerRetryActions">
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              id="retryPrintBtn"
+            >
+              Coba Lagi
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="switchPrinterBtn"
+            >
+              Pilih Printer Lain
+            </button>
+          </div>
+          <div
+            class="printer-error-actions"
+            id="modalQuickPairActions"
+            hidden
+            style="flex-wrap: wrap"
+          >
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              id="modalPairBleBtn"
+            >
+              Pair Bluetooth (BLE)
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="modalPairSerialBtn"
+            >
+              Pair USB / COM
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="modalGoPairingBtn"
+            >
+              Atur Pairing RawBT / OS
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="modalBypassPairingBtn"
+            >
+              Lewati (Dialog OS)
+            </button>
+          </div>
+        </div>
+
+        <div class="thermal-preview-wrap">
+          <div class="thermal-paper">
+            <pre class="receipt-pre" id="modalReceiptPre"></pre>
+            <div class="receipt-serrated" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn btn-outline"
+            id="newSaleAfterReceiptBtn"
+          >
+            Transaksi Baru
+          </button>
+          <button type="button" class="btn btn-primary" id="confirmPrintBtn">
+            Cetak Nota (&lt; 5 dtk)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: AUTO SCREEN LOCK (NFR-S6) -->
+    <div class="modal-backdrop" id="screenLockModal" hidden>
+      <div
+        class="modal-card modal-lock"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lockModalTitle"
+      >
+        <div class="lock-icon" aria-hidden="true">⛨</div>
+        <h2 id="lockModalTitle">Layar Terkunci Otomatis</h2>
+        <p id="lockModalDesc">
+          Untuk menjaga keamanan data penjualan selama aplikasi belum tertutup,
+          buka kembali sesi <strong id="lockStaffName">Petugas</strong>
+          dengan memasukkan PIN Anda (tidak perlu login ulang).
+        </p>
+        <form id="unlockForm" class="stack-form" novalidate>
+          <input
+            type="text"
+            id="unlockPinInput"
+            class="input input-pin-masked"
+            inputmode="numeric"
+            minlength="4"
+            pattern="[0-9]*"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Masukkan PIN (minimal 4 angka)"
+            required
+          />
+          <div class="form-error" id="unlockPinError" hidden></div>
+          <button type="submit" class="btn btn-primary btn-block">
+            Buka Kunci Layar
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-block"
+            id="lockSwitchAccountBtn"
+          >
+            Keluar / Ganti Akun
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <script src="ui-breadcrumb.js?v=20261213a"></script>
+    <script src="ui-chart.js?v=20261215a"></script>
+    <script src="ui-dropdown-menu.js?v=20261215a"></script>
+    <script src="ui-select.js?v=20261210n"></script>
+    <script src="ui-toast.js?v=20261215a"></script>
+    <script src="ui-forgot-password.js?v=20261215a"></script>
+    <script src="thermal-printer.js?v=20261213a"></script>
+    <script src="dashboard.js?v=20261215b"></script>
+  </body>
+</html>
