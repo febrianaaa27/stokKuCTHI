@@ -65,7 +65,7 @@ const ALLOWED_STATIC_FILES = new Set([
   "favicon.ico",
 ]);
 
-function createAppServer({
+function createRequestHandler({
   dbPath,
   enableSupabase = true,
   devLiveReload = false,
@@ -75,6 +75,29 @@ function createAppServer({
   const db = new StokKuDB(dbPath);
   const supabase = enableSupabase ? new SupabaseAdapter() : null;
   db.supabase = supabase;
+
+  let readyPromise = null;
+  async function ensureReady() {
+    if (!supabase) return { connected: false };
+    if (readyPromise) return readyPromise;
+    readyPromise = (async () => {
+      const status = await supabase.init();
+      if (status.connected) {
+        try {
+          await supabase.hydrateDb(db);
+          console.log("  [StokKu] Supabase PostgreSQL connected & synced.");
+        } catch (err) {
+          console.warn("  [StokKu] Supabase sync skipped:", err.message);
+        }
+      } else {
+        console.warn(
+          `  [StokKu] Running on local JSON store (${status.reason}): ${status.message}`,
+        );
+      }
+      return status;
+    })();
+    return readyPromise;
+  }
 
   const liveClients = new Set();
   let reloadTimer = null;
@@ -92,7 +115,7 @@ function createAppServer({
     } catch (_) {}
   }
 
-  const server = http.createServer((req, res) => {
+  const handleRequest = (req, res) => {
     const urlPath = (req.url || "/").split("?")[0];
 
     if (devLiveReload && urlPath === LIVE_RELOAD_PATH) {
@@ -190,9 +213,9 @@ function createAppServer({
       });
       res.end(body);
     });
-  });
+  };
 
-  server.on("close", () => {
+  const cleanup = () => {
     clearTimeout(reloadTimer);
     if (devWatcher) {
       try {
@@ -206,31 +229,37 @@ function createAppServer({
       } catch (_) {}
     }
     liveClients.clear();
-  });
+  };
 
-  return { server, db, supabase };
+  return { handleRequest, ensureReady, db, supabase, cleanup };
+}
+
+function createAppServer(options = {}) {
+  const { handleRequest, ensureReady, db, supabase, cleanup } =
+    createRequestHandler(options);
+  const server = http.createServer(handleRequest);
+  server.on("close", cleanup);
+  return { server, ensureReady, db, supabase };
+}
+
+let vercelRuntime = null;
+async function vercelHandler(req, res) {
+  if (!vercelRuntime) {
+    vercelRuntime = createRequestHandler({
+      enableSupabase: true,
+      devLiveReload: false,
+    });
+  }
+  await vercelRuntime.ensureReady();
+  return vercelRuntime.handleRequest(req, res);
 }
 
 if (require.main === module) {
   (async () => {
     const devLiveReload =
       process.env.STOKKU_DEV === "1" || process.argv.includes("--dev");
-    const { server, db, supabase } = createAppServer({ devLiveReload });
-    if (supabase) {
-      const status = await supabase.init();
-      if (status.connected) {
-        try {
-          await supabase.hydrateDb(db);
-          console.log("  [StokKu] Supabase PostgreSQL connected & synced.");
-        } catch (err) {
-          console.warn("  [StokKu] Supabase sync skipped:", err.message);
-        }
-      } else {
-        console.warn(
-          `  [StokKu] Running on local JSON store (${status.reason}): ${status.message}`,
-        );
-      }
-    }
+    const { server, ensureReady } = createAppServer({ devLiveReload });
+    await ensureReady();
 
     const shutdown = () => {
       try {
@@ -267,4 +296,6 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { createAppServer };
+vercelHandler.createAppServer = createAppServer;
+vercelHandler.createRequestHandler = createRequestHandler;
+module.exports = vercelHandler;

@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+*.env
+data/
+node_modules/
+next-app/node_modules/
+next-app/.next/
+next-app/out/
+*.log
+*.tmp
+docs/
+test/
+.agents/
