@@ -3999,6 +3999,230 @@ async function runTests() {
       }
     });
 
+    await test("Input hardening & SQL/Supabase/SMTP bug-fix regressions hold", async () => {
+      // 1. Non-object JSON & malformed percent-encoded param return 400 (not 500)
+      const admRes = await req("POST", "/api/auth/login", {
+        body: { username: "badar@gmail.com", password: "admin123" },
+      });
+      assert.strictEqual(admRes.status, 200);
+      const admTok = admRes.json.accessToken;
+
+      const arrBody = await req("POST", "/api/regions", {
+        token: admTok,
+        body: ["not-an-object"],
+      });
+      assert.strictEqual(arrBody.status, 400);
+
+      const badUri = await req("GET", "/api/stores/%E0%A4%A", {
+        token: admTok,
+      });
+      assert.strictEqual(badUri.status, 400);
+
+      const badAnalytics = await req("POST", "/api/analytics/events", {
+        token: admTok,
+        body: { event: "print_success", toko_id: "nonexistent-store-id" },
+      });
+      assert.strictEqual(badAnalytics.status, 400);
+
+      // Verify custom nomor_nota duplicate & invalid harga_khusus rejection
+      const bootRes = await req("GET", "/api/bootstrap", { token: admTok });
+      const activeStore = bootRes.json.stores.find((s) => s.aktif);
+      const activeProd = bootRes.json.products.find((p) => p.aktif);
+      await req("POST", "/api/restocks", {
+        token: admTok,
+        body: {
+          toko_id: activeStore.id,
+          items: [{ produk_id: activeProd.id, qty: 10 }],
+        },
+      });
+      const badHk = await req("POST", "/api/transactions", {
+        token: admTok,
+        body: {
+          toko_id: activeStore.id,
+          items: [{ produk_id: activeProd.id, qty: 1, harga_khusus: -5 }],
+        },
+      });
+      assert.strictEqual(badHk.status, 400);
+
+      const txOk = await req("POST", "/api/transactions", {
+        token: admTok,
+        body: {
+          toko_id: activeStore.id,
+          nomor_nota: "INV-CUSTOM-DUP-01",
+          items: [{ produk_id: activeProd.id, qty: 1 }],
+        },
+      });
+      assert.strictEqual(txOk.status, 201);
+      const txDup = await req("POST", "/api/transactions", {
+        token: admTok,
+        body: {
+          toko_id: activeStore.id,
+          nomor_nota: "INV-CUSTOM-DUP-01",
+          items: [{ produk_id: activeProd.id, qty: 1 }],
+        },
+      });
+      assert.strictEqual(txDup.status, 409);
+
+      // 2. Verify SQL migrations insert p_toko_id into mutasi_stok & trigger checks dihapus_pada is null
+      const mig4 = fs.readFileSync(
+        path.join(
+          __dirname,
+          "..",
+          "supabase",
+          "migrations",
+          "20261208000004_product_discounts.sql",
+        ),
+        "utf8",
+      );
+      const migFix = fs.readFileSync(
+        path.join(
+          __dirname,
+          "..",
+          "supabase",
+          "migrations",
+          "20261216000001_stokku_rpc_integrity_fixes.sql",
+        ),
+        "utf8",
+      );
+      [mig4, migFix].forEach((sql) => {
+        assert.ok(
+          /insert into public\.mutasi_stok[\s\S]*?values\s*\(\s*p_toko_id,/i.test(
+            sql,
+          ),
+          "stokku_record_sale must insert p_toko_id (not p_tx_id) into mutasi_stok",
+        );
+      });
+      assert.ok(migFix.includes("t.dihapus_pada is null"));
+
+      // 3. Verify SupabaseAdapter upsertProduct return value & withdrawStoreStock rollback
+      const { SupabaseAdapter } = require("../lib/supabase-store");
+      const { StokKuDB } = require("../lib/db");
+      const sbTmp = fs.mkdtempSync(path.join(os.tmpdir(), "stokku-sb-"));
+      try {
+        const fakeDb = new StokKuDB(path.join(sbTmp, "db.json"));
+        const upserts = [];
+        let rollbackSeen = false;
+        const adapter = new SupabaseAdapter();
+        adapter.status = { connected: true, reason: "OK", message: "Mock" };
+        adapter.client = {
+          from: (table) => ({
+            upsert: async (rows) => {
+              upserts.push({ table, rows });
+              if (table === "stok" && upserts.length > 1) rollbackSeen = true;
+              return { error: null };
+            },
+            insert: async () => ({ error: { message: "simulated mut error" } }),
+          }),
+        };
+        const upRes = await adapter.upsertProduct({
+          id: "prod_test",
+          kode: "SKU-T",
+          nama: "Produk Uji",
+          satuan: "pcs",
+          harga_jual: 10000,
+          aktif: true,
+        });
+        assert.strictEqual(upRes?.ok, true);
+        const wdRes = await adapter.withdrawStoreStock({
+          stockUpdates: [
+            {
+              toko_id: "t1",
+              produk_id: "p1",
+              jumlah: 0,
+              versi: 2,
+              diperbarui_pada: new Date().toISOString(),
+            },
+          ],
+          previousStocks: [
+            {
+              toko_id: "t1",
+              produk_id: "p1",
+              jumlah: 5,
+              versi: 1,
+              diperbarui_pada: new Date().toISOString(),
+            },
+          ],
+          mutations: [
+            {
+              id: "m1",
+              toko_id: "t1",
+              produk_id: "p1",
+              jenis: "keluar",
+              jumlah_perubahan: -5,
+              stok_sebelum: 5,
+              stok_sesudah: 0,
+              pengguna_id: "u1",
+              waktu_kejadian: new Date().toISOString(),
+              dibuat_pada: new Date().toISOString(),
+            },
+          ],
+        });
+        assert.strictEqual(wdRes.ok, false);
+        assert.strictEqual(
+          rollbackSeen,
+          true,
+          "withdrawStoreStock must rollback stok when mutasi_stok insert fails",
+        );
+
+        // 4. Bare 250 SMTP reply (without trailing space) succeeds cleanly
+        let bareData = false;
+        const bareSmtp = net.createServer((sock) => {
+          sock.write("220 bare.smtp\r\n");
+          let buf = "";
+          sock.on("data", (ch) => {
+            buf += ch.toString("utf8");
+            if (bareData) {
+              if (buf.includes("\r\n.\r\n")) {
+                bareData = false;
+                buf = "";
+                sock.write("250\r\n");
+              }
+              return;
+            }
+            while (buf.includes("\n")) {
+              const idx = buf.indexOf("\n");
+              const line = buf.slice(0, idx).trim();
+              buf = buf.slice(idx + 1);
+              const u = line.toUpperCase();
+              if (u.startsWith("EHLO")) sock.write("250 bare.smtp\r\n");
+              else if (u.startsWith("MAIL FROM:") || u.startsWith("RCPT TO:"))
+                sock.write("250\r\n");
+              else if (u === "DATA") {
+                bareData = true;
+                sock.write("354\r\n");
+              } else if (u === "QUIT") {
+                sock.write("221\r\n");
+                sock.end();
+              }
+            }
+          });
+        });
+        await new Promise((r) => bareSmtp.listen(0, "127.0.0.1", r));
+        try {
+          const sent = await sendMail(
+            {
+              to: "badar@gmail.com",
+              subject: "Test Bare 250",
+              text: "Hello",
+              html: "<p>Hello</p>",
+            },
+            {
+              SMTP_HOST: "127.0.0.1",
+              SMTP_PORT: String(bareSmtp.address().port),
+              SMTP_SECURE: "false",
+              SMTP_FROM: "noreply@stokku.local",
+            },
+          );
+          assert.strictEqual(sent.ok, true);
+        } finally {
+          bareSmtp.close();
+        }
+        assert.ok(fakeDb);
+      } finally {
+        fs.rmSync(sbTmp, { recursive: true, force: true });
+      }
+    });
+
     console.log(`\nAll ${passed} API & RBAC tests passed!\n`);
   } finally {
     server.close();

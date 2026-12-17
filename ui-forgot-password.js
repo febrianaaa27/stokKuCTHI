@@ -106,7 +106,7 @@
     updateResendUi();
   }
 
-  function configureSecretFields() {
+  function configureSecretFields({ preserveValues = false } = {}) {
     const isSales = state.scope === "user";
     const secretLabel = document.getElementById("fpNewSecretLabel");
     const secretInput = document.getElementById("fpNewSecretInput");
@@ -115,8 +115,10 @@
     const confirmInput = document.getElementById("fpConfirmSecretInput");
     if (!secretInput || !confirmInput) return;
 
-    secretInput.value = "";
-    confirmInput.value = "";
+    if (!preserveValues) {
+      secretInput.value = "";
+      confirmInput.value = "";
+    }
 
     [secretInput, confirmInput].forEach((inp) => {
       if (isSales) {
@@ -210,14 +212,16 @@
     return data;
   }
 
-  async function sendOtpRequest(email) {
+  async function sendOtpRequest(email, { isResend = false } = {}) {
+    const epoch = ++state.requestEpoch;
     const data = await apiPost("/api/auth/forgot-password", {
       email,
       scope: state.scope,
     });
+    if (epoch !== state.requestEpoch) return;
     state.email = email;
     state.step = "verify";
-    configureSecretFields();
+    configureSecretFields({ preserveValues: isResend });
     syncModalUi();
     startCooldown(COOLDOWN_SECONDS);
     notify(
@@ -226,7 +230,7 @@
     );
     const otpInp = document.getElementById("fpOtpInput");
     if (otpInp) {
-      otpInp.value = "";
+      if (!isResend) otpInp.value = "";
       otpInp.focus();
     }
   }
@@ -294,6 +298,7 @@
       return;
     }
 
+    const verifyEpoch = ++state.requestEpoch;
     setLoading(true);
     try {
       const data = await apiPost("/api/auth/reset-password-email", {
@@ -302,6 +307,7 @@
         newPassword: newSecret,
         scope: state.scope,
       });
+      if (verifyEpoch !== state.requestEpoch) return;
       closeModal();
       notify(data.message || "Kredensial berhasil diperbarui.", "success");
       if (typeof state.onSuccess === "function") {
@@ -312,9 +318,10 @@
         });
       }
     } catch (err) {
+      if (verifyEpoch !== state.requestEpoch) return;
       showError(err.message || "Gagal memverifikasi kode OTP.");
     } finally {
-      setLoading(false);
+      if (verifyEpoch === state.requestEpoch) setLoading(false);
     }
   }
 
@@ -333,7 +340,7 @@
             <span class="fp-step-badge" id="fpStepBadge">Langkah 1 dari 2 · Verifikasi Email</span>
             <h2 id="fpModalTitle">Lupa Password</h2>
           </div>
-          <button type="button" class="icon-close" id="fpCloseBtn" aria-label="Tutup">&times;</button>
+          <button type="button" class="modal-close" id="fpCloseBtn" aria-label="Tutup dialog">&times;</button>
         </div>
         <p class="fp-desc" id="fpModalDesc"></p>
         <form id="fpForm" class="stack-form" novalidate>
@@ -442,7 +449,7 @@
         showError("");
         setLoading(true);
         try {
-          await sendOtpRequest(state.email);
+          await sendOtpRequest(state.email, { isResend: true });
         } catch (err) {
           showError(err.message || "Gagal mengirim ulang kode.");
         } finally {
@@ -457,6 +464,7 @@
   }
 
   function closeModal() {
+    state.requestEpoch = (state.requestEpoch || 0) + 1;
     clearCooldownTimer();
     const modal = document.getElementById(MODAL_ID);
     if (modal) modal.hidden = true;

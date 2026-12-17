@@ -1,0 +1,249 @@
+/* ==========================================================================
+   StokKu UI Product Cap Colors Styles
+   Bottle/jerigen cap visual theming across Sales cards, Admin Restock cards,
+   Product management table, and the Product Cap Color Picker modal.
+   ========================================================================== */
+
+.sales-prod-card.has-cap-theme {
+  background: var(--prod-cap-bg, var(--color-bg-main));
+  border-color: var(--prod-cap-border, var(--border-subtle));
+  box-shadow: inset 0 5px 0 0 var(--prod-cap-bar, #94a3b8);
+  padding-top: calc(0.85rem + 4px);
+}
+
+.sales-prod-card.has-cap-theme:hover:not(:disabled) {
+  background: var(--prod-cap-hover, var(--prod-cap-bg, #eff6ff));
+  border-color: var(--prod-cap-bar, var(--color-primary));
+  box-shadow:
+    inset 0 5px 0 0 var(--prod-cap-bar, #94a3b8),
+    0 4px 12px var(--prod-cap-shadow, rgba(29, 78, 216, 0.1));
+}
+
+.sales-prod-card.has-cap-theme.is-in-cart {
+  background: var(--prod-cap-hover, var(--prod-cap-bg, #eff6ff));
+  border-color: var(--color-primary);
+  box-shadow:
+    inset 0 5px 0 0 var(--prod-cap-bar, var(--color-primary)),
+    0 0 0 2px rgba(29, 78, 216, 0.24);
+}
+
+.sales-prod-card.has-cap-theme.is-empty,
+.sales-prod-card.has-cap-theme:disabled {
+  background: var(--prod-cap-bg, var(--color-bg-main));
+  border-color: var(--prod-cap-border, var(--border-subtle));
+  opacity: 0.62;
+}
+
+.restock-prod-card.has-cap-theme {
+  background: var(--prod-cap-bg, var(--color-bg-main));
+  border-color: var(--prod-cap-border, var(--border-subtle));
+  box-shadow: inset 0 5px 0 0 var(--prod-cap-bar, #94a3b8);
+}
+
+.restock-prod-card.has-cap-theme .restock-prod-tap {
+  padding-top: calc(0.7rem + 4px);
+}
+
+.restock-prod-card.has-cap-theme .restock-quick-bar {
+  background: rgba(255, 255, 255, 0.65);
+  border-top-color: var(--prod-cap-border, var(--border-subtle));
+}
+
+.restock-prod-card.has-cap-theme:hover {
+  background: var(--prod-cap-hover, #ffffff);
+  border-color: var(--prod-cap-bar, var(--color-primary));
+  box-shadow:
+    inset 0 5px 0 0 var(--prod-cap-bar, #94a3b8),
+    0 4px 12px var(--prod-cap-shadow, rgba(29, 78, 216, 0.08));
+}
+
+.restock-prod-card.has-cap-theme.is-in-batch {
+  background: var(--prod-cap-hover, #eff6ff);
+  border-color: var(--color-primary);
+  box-shadow:
+    inset 0 5px 0 0 var(--prod-cap-bar, var(--color-primary)),
+    0 0 0 2px rgba(29, 78, 216, 0.22);
+}
+
+.sales-prod-cap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.prod-cap-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.prod-cap-pill.is-compact {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.65rem;
+}
+
+.prod-cap-pill.is-table {
+  margin-top: 0.24rem;
+  font-size: 0.67rem;
+}
+
+.prod-cap-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(15, 23, 42, 0.35);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.prod-cap-dot.is-inline {
+  width: 9px;
+  height: 9px;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+/* Admin Product Modal: Bottle Cap Color Picker */
+.cap-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.8rem 0.85rem;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.cap-fieldset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.cap-fieldset-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-primary, #0f172a);
+}
+
+.cap-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 0.42rem;
+}
+
+.cap-swatch-btn {
+  appearance: none;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.cap-swatch-btn:hover {
+  border-color: #64748b;
+  background: #f8fafc;
+}
+
+.cap-swatch-btn.is-selected {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+  box-shadow: 0 0 0 1px #1d4ed8;
+  font-weight: 700;
+}
+
+.cap-swatch-chip {
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  border: 1.5px solid #475569;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.cap-swatch-chip.is-auto {
+  background: conic-gradient(
+    #dc2626 0deg 60deg,
+    #2563eb 60deg 120deg,
+    #16a34a 120deg 180deg,
+    #facc15 180deg 240deg,
+    #ffffff 240deg 300deg,
+    #18181b 300deg 360deg
+  );
+  border-color: #64748b;
+}
+
+.cap-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.cap-custom-row .input {
+  max-width: 140px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.78rem;
+  min-height: 34px;
+}
+
+.cap-native-color {
+  width: 36px;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .sales-prod-card.has-cap-theme {
+    padding-top: calc(0.62rem + 4px);
+  }
+
+  .restock-prod-card.has-cap-theme .restock-prod-tap {
+    padding-top: calc(0.52rem + 4px);
+  }
+
+  .prod-cap-pill {
+    padding: 0.1rem 0.36rem;
+    font-size: 0.61rem;
+    gap: 0.25rem;
+  }
+
+  .prod-cap-dot {
+    width: 8px;
+    height: 8px;
+  }
+
+  .cap-swatch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

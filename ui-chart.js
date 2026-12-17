@@ -138,6 +138,56 @@
     return el;
   }
 
+  function resolveProductChartStyle(prodOrMeta, fallbackIdx = 0) {
+    const fallback = CHART_PALETTE[fallbackIdx % CHART_PALETTE.length];
+    const pc =
+      globalScope.StokkuProductColors ||
+      (typeof require === "function"
+        ? (() => {
+            try {
+              return require("./ui-product-colors");
+            } catch (_) {
+              return null;
+            }
+          })()
+        : null);
+    if (!pc || !prodOrMeta) {
+      return {
+        fill: fallback,
+        stroke: "",
+        dotBg: fallback,
+        dotBorder: "",
+        stockFill: "#60a5fa",
+      };
+    }
+    const theme = pc.resolveCapPresetByProduct(prodOrMeta);
+    if (!theme || theme.isDefault) {
+      return {
+        fill: fallback,
+        stroke: "",
+        dotBg: fallback,
+        dotBorder: "",
+        stockFill: "#60a5fa",
+      };
+    }
+    const isWhite = theme.key === "white" || theme.capHex === "#FFFFFF";
+    return {
+      fill: isWhite ? "#F1F5F9" : theme.barHex,
+      stroke: isWhite ? "#94A3B8" : "",
+      dotBg: theme.capHex,
+      dotBorder: isWhite || theme.key === "yellow" ? theme.capRimHex : "",
+      stockFill: theme.borderHex || "#60a5fa",
+    };
+  }
+
+  function buildDotStyleAttr(color, borderColor) {
+    const bg = sanitizeColor(color, "#2563eb");
+    const bd = sanitizeColor(borderColor, "");
+    return bd
+      ? `background:${bg};border:1.5px solid ${bd};`
+      : `background:${bg};`;
+  }
+
   /**
    * Renders a shadcn ChartContainer + BarChart (CartesianGrid vertical={false},
    * Bar radius={4}, ChartConfig --color-* CSS variables, interactive tooltip).
@@ -191,6 +241,9 @@
       safeKeyMap.set(rawKey, {
         safe,
         color,
+        stroke: sanitizeColor(config[rawKey]?.stroke, ""),
+        swatchBg: sanitizeColor(config[rawKey]?.swatchBg, color),
+        swatchBorder: sanitizeColor(config[rawKey]?.swatchBorder, ""),
         label: config[rawKey]?.label || rawKey,
       });
       if (chartRoot.style) {
@@ -298,7 +351,7 @@
           rowsHtml += `
             <div class="ui-chart-tooltip-row">
               <span class="ui-chart-tooltip-key">
-                <span class="ui-chart-tooltip-dot" style="background:${sanitizeColor(item.color, "#2563eb")}"></span>
+                <span class="ui-chart-tooltip-dot" style="${buildDotStyleAttr(item.dotBg || item.color || "#2563eb", item.dotBorder || "")}"></span>
                 <span>${escapeHtml(item.label)}</span>
               </span>
               <span class="ui-chart-tooltip-val">${formatNum(item.qty)}${escapeHtml(valueSuffix)}</span>
@@ -310,10 +363,12 @@
           const meta = safeKeyMap.get(rawKey);
           const val = Math.max(0, Number(row[rawKey]) || 0);
           totalUnits += val;
+          const dotColor = row._barDot?.[rawKey] || meta.swatchBg;
+          const dotBorder = row._barDotBorder?.[rawKey] || meta.swatchBorder;
           rowsHtml += `
             <div class="ui-chart-tooltip-row">
               <span class="ui-chart-tooltip-key">
-                <span class="ui-chart-tooltip-dot" style="background:${meta.color}"></span>
+                <span class="ui-chart-tooltip-dot" style="${buildDotStyleAttr(dotColor, dotBorder)}"></span>
                 <span>${escapeHtml(meta.label)}</span>
               </span>
               <span class="ui-chart-tooltip-val">${formatNum(val)}${escapeHtml(valueSuffix)}</span>
@@ -401,11 +456,19 @@
             isTopSeg ? radius : 0,
             false,
           );
+          const barStroke = sanitizeColor(
+            row._barStroke?.[rawKey] || meta.stroke,
+            "",
+          );
+          const customFill = sanitizeColor(row._barFill?.[rawKey], "");
+          const fillExpr = customFill
+            ? customFill
+            : `var(--color-${meta.safe}, ${meta.color})`;
           const barEl = createSvgEl("path", {
             d,
             class: "ui-chart-bar",
             "data-series": meta.safe,
-            style: `fill: var(--color-${meta.safe}, ${meta.color});`,
+            style: `fill: ${fillExpr};${barStroke ? ` stroke: ${barStroke}; stroke-width: 1.25px;` : ""}`,
           });
           group.appendChild(barEl);
           currentTopY = segY;
@@ -451,11 +514,19 @@
               radius,
               false,
             );
+            const barStroke = sanitizeColor(
+              row._barStroke?.[rawKey] || meta.stroke,
+              "",
+            );
+            const customFill = sanitizeColor(row._barFill?.[rawKey], "");
+            const fillExpr = customFill
+              ? customFill
+              : `var(--color-${meta.safe}, ${meta.color})`;
             const barEl = createSvgEl("path", {
               d,
               class: "ui-chart-bar",
               "data-series": meta.safe,
-              style: `fill: var(--color-${meta.safe}, ${meta.color});`,
+              style: `fill: ${fillExpr};${barStroke ? ` stroke: ${barStroke}; stroke-width: 1.25px;` : ""}`,
             });
             group.appendChild(barEl);
           }
@@ -512,7 +583,7 @@
         const meta = safeKeyMap.get(rawKey);
         const item = document.createElement("span");
         item.className = "ui-chart-legend-item";
-        item.innerHTML = `<span class="ui-chart-legend-swatch" style="background:${meta.color}"></span><span>${escapeHtml(meta.label)}</span>`;
+        item.innerHTML = `<span class="ui-chart-legend-swatch" style="${buildDotStyleAttr(meta.swatchBg, meta.swatchBorder)}"></span><span>${escapeHtml(meta.label)}</span>`;
         legend.appendChild(item);
       });
       chartRoot.appendChild(legend);
@@ -740,16 +811,17 @@
 
     const activePeriod = mountEl.dataset.chartPeriod === "all" ? "all" : "1m";
 
-    const { storeSummaries, rankedProducts } = aggregateMonthlyStoreSales({
-      stores,
-      products,
-      stocks,
-      transactions,
-      mutations,
-      storeMonthlyProductSales,
-      storeAllTimeProductSales,
-      period: activePeriod,
-    });
+    const { storeSummaries, rankedProducts, prodById } =
+      aggregateMonthlyStoreSales({
+        stores,
+        products,
+        stocks,
+        transactions,
+        mutations,
+        storeMonthlyProductSales,
+        storeAllTimeProductSales,
+        period: activePeriod,
+      });
 
     const totalSoldAll = storeSummaries.reduce((s, r) => s + r.totalSold, 0);
     const totalStockAll = storeSummaries.reduce((s, r) => s + r.totalStock, 0);
@@ -768,12 +840,22 @@
       const compareStock = mountEl.dataset.compareStock !== "0";
       const soldRows = target.productsSold;
       const mergedRows = getStoreChartProductRows(target, products, stocks);
-      const chartRows = mergedRows.map((p) => ({
-        id: p.produk_id,
-        label: p.nama,
-        terjual: p.qty,
-        sisa: p.sisa,
-      }));
+      const chartRows = mergedRows.map((p, idx) => {
+        const st = resolveProductChartStyle(
+          prodById.get(p.produk_id) || p,
+          idx,
+        );
+        return {
+          id: p.produk_id,
+          label: p.nama,
+          terjual: p.qty,
+          sisa: p.sisa,
+          _barFill: { terjual: st.fill },
+          _barStroke: { terjual: st.stroke },
+          _barDot: { terjual: st.dotBg },
+          _barDotBorder: { terjual: st.dotBorder },
+        };
+      });
 
       const chartConfig = compareStock
         ? {
@@ -804,10 +886,13 @@
           ${
             chipsList.length
               ? `<div class="ui-chart-prod-chips" style="margin-top:0.65rem;">${chipsList
-                  .map(
-                    (p, i) =>
-                      `<span class="ui-chart-prod-chip"><span class="ui-chart-tooltip-dot" style="background:${soldRows.length ? CHART_PALETTE[i % CHART_PALETTE.length] : "#60a5fa"}"></span><span class="ui-chart-prod-chip-name">${escapeHtml(p.nama)}</span><span class="ui-chart-prod-chip-qty">${soldRows.length ? `${formatNum(p.qty)} terjual` : `stok ${formatNum(p.sisa)}`}</span></span>`,
-                  )
+                  .map((p, i) => {
+                    const st = resolveProductChartStyle(
+                      prodById.get(p.produk_id) || p,
+                      i,
+                    );
+                    return `<span class="ui-chart-prod-chip"><span class="ui-chart-tooltip-dot" style="${buildDotStyleAttr(st.dotBg, st.dotBorder)}"></span><span class="ui-chart-prod-chip-name">${escapeHtml(p.nama)}</span><span class="ui-chart-prod-chip-qty">${soldRows.length ? `${formatNum(p.qty)} terjual` : `stok ${formatNum(p.sisa)}`}</span></span>`;
+                  })
                   .join("")}</div>`
               : ""
           }
@@ -841,14 +926,20 @@
       mountEl.dataset.chartTab === "detail" && storeSummaries.length
         ? "detail"
         : "all";
+    const propSelValid =
+      selectedStoreId &&
+      storeSummaries.some((s) => s.store.id === selectedStoreId)
+        ? selectedStoreId
+        : "";
+    if (propSelValid && mountEl.dataset.lastSelectedProp !== propSelValid) {
+      mountEl.dataset.focusedStoreId = propSelValid;
+    }
+    mountEl.dataset.lastSelectedProp = propSelValid;
     const focusedStoreId =
       mountEl.dataset.focusedStoreId &&
       storeSummaries.some((s) => s.store.id === mountEl.dataset.focusedStoreId)
         ? mountEl.dataset.focusedStoreId
-        : selectedStoreId &&
-            storeSummaries.some((s) => s.store.id === selectedStoreId)
-          ? selectedStoreId
-          : storeSummaries[0]?.store.id || "";
+        : propSelValid || storeSummaries[0]?.store.id || "";
 
     mountEl.innerHTML = `
       <section class="ui-chart-card" aria-label="${escapeHtml(title)}">
@@ -907,18 +998,30 @@
 
     if (activeTab === "all") {
       if (totalSoldAll > 0) {
-        // Build product series config across all stores (top 6 products + "Lainnya" if >6)
-        const topProducts = rankedProducts.slice(0, 6);
-        const hasOther = rankedProducts.length > 6;
+        // Build product series config across all stores (up to 12 distinct product colors + "Lainnya")
+        const styleByProdId = new Map();
+        rankedProducts.forEach((p, idx) => {
+          styleByProdId.set(
+            p.produk_id,
+            resolveProductChartStyle(prodById.get(p.produk_id) || p, idx),
+          );
+        });
+
+        const topProducts = rankedProducts.slice(0, 12);
+        const hasOther = rankedProducts.length > 12;
         const topIds = new Set(topProducts.map((p) => p.produk_id));
         const allConfig = {};
         const allKeys = [];
 
         topProducts.forEach((p, idx) => {
           const key = `prod_${idx}`;
+          const st = styleByProdId.get(p.produk_id);
           allConfig[key] = {
             label: p.nama,
-            color: CHART_PALETTE[idx % CHART_PALETTE.length],
+            color: st.fill,
+            stroke: st.stroke,
+            swatchBg: st.dotBg,
+            swatchBorder: st.dotBorder,
             produkId: p.produk_id,
           };
           allKeys.push(key);
@@ -928,21 +1031,20 @@
           allKeys.push("prod_other");
         }
 
-        const colorByProdId = new Map();
-        topProducts.forEach((p, idx) =>
-          colorByProdId.set(
-            p.produk_id,
-            CHART_PALETTE[idx % CHART_PALETTE.length],
-          ),
-        );
-
         const chartRows = storeSummaries.map((s) => {
           const breakdown = s.productsSold.length
-            ? s.productsSold.map((ps) => ({
-                label: ps.nama,
-                qty: ps.qty,
-                color: colorByProdId.get(ps.produk_id) || "#94a3b8",
-              }))
+            ? s.productsSold.map((ps) => {
+                const st =
+                  styleByProdId.get(ps.produk_id) ||
+                  resolveProductChartStyle(ps, 0);
+                return {
+                  label: ps.nama,
+                  qty: ps.qty,
+                  color: st.fill,
+                  dotBg: st.dotBg,
+                  dotBorder: st.dotBorder,
+                };
+              })
             : [
                 {
                   label: "Sisa Stok Tersedia",
@@ -1011,10 +1113,12 @@
                           ${
                             s.productsSold.length
                               ? s.productsSold
-                                  .map(
-                                    (ps) =>
-                                      `<span class="ui-chart-prod-chip"><span class="ui-chart-tooltip-dot" style="background:${colorByProdId.get(ps.produk_id) || "#94a3b8"}"></span><span class="ui-chart-prod-chip-name">${escapeHtml(ps.nama)}</span><span class="ui-chart-prod-chip-qty">${formatNum(ps.qty)}</span></span>`,
-                                  )
+                                  .map((ps) => {
+                                    const st =
+                                      styleByProdId.get(ps.produk_id) ||
+                                      resolveProductChartStyle(ps, 0);
+                                    return `<span class="ui-chart-prod-chip"><span class="ui-chart-tooltip-dot" style="${buildDotStyleAttr(st.dotBg, st.dotBorder)}"></span><span class="ui-chart-prod-chip-name">${escapeHtml(ps.nama)}</span><span class="ui-chart-prod-chip-qty">${formatNum(ps.qty)}</span></span>`;
+                                  })
                                   .join("")
                               : `<span style="font-size:0.72rem;color:var(--ink-muted);">Belum terjual · Sisa stok ${formatNum(s.totalStock)} unit</span>`
                           }
@@ -1041,11 +1145,19 @@
                   qty: 0,
                   color: "#2563eb",
                 },
-                ...s.stockedProducts.slice(0, 6).map((sp) => ({
-                  label: `Stok: ${sp.nama}`,
-                  qty: sp.sisa,
-                  color: "#60a5fa",
-                })),
+                ...s.stockedProducts.slice(0, 6).map((sp, spIdx) => {
+                  const st = resolveProductChartStyle(
+                    prodById.get(sp.produk_id) || sp,
+                    spIdx,
+                  );
+                  return {
+                    label: `Stok: ${sp.nama}`,
+                    qty: sp.sisa,
+                    color: st.fill,
+                    dotBg: st.dotBg,
+                    dotBorder: st.dotBorder,
+                  };
+                }),
               ]
             : [
                 { label: "Terjual (Berjalan)", qty: 0, color: "#2563eb" },
@@ -1102,10 +1214,13 @@
                             s.stockedProducts.length
                               ? s.stockedProducts
                                   .slice(0, 6)
-                                  .map(
-                                    (sp) =>
-                                      `<span class="ui-chart-prod-chip"><span class="ui-chart-tooltip-dot" style="background:#60a5fa"></span><span class="ui-chart-prod-chip-name">${escapeHtml(sp.nama)}</span><span class="ui-chart-prod-chip-qty">stok ${formatNum(sp.sisa)}</span></span>`,
-                                  )
+                                  .map((sp, spIdx) => {
+                                    const st = resolveProductChartStyle(
+                                      prodById.get(sp.produk_id) || sp,
+                                      spIdx,
+                                    );
+                                    return `<span class="ui-chart-prod-chip"><span class="ui-chart-tooltip-dot" style="${buildDotStyleAttr(st.dotBg, st.dotBorder)}"></span><span class="ui-chart-prod-chip-name">${escapeHtml(sp.nama)}</span><span class="ui-chart-prod-chip-qty">stok ${formatNum(sp.sisa)}</span></span>`;
+                                  })
                                   .join("")
                               : '<span style="font-size:0.72rem;color:var(--ink-muted);">Belum ada stok di toko ini</span>'
                           }
@@ -1123,12 +1238,22 @@
         storeSummaries.find((s) => s.store.id === focusedStoreId) ||
         storeSummaries[0];
       const mergedRows = getStoreChartProductRows(target, products, stocks);
-      const detailRows = mergedRows.map((ps) => ({
-        id: ps.produk_id,
-        label: ps.nama,
-        terjual: ps.qty,
-        sisa: ps.sisa,
-      }));
+      const detailRows = mergedRows.map((ps, idx) => {
+        const st = resolveProductChartStyle(
+          prodById.get(ps.produk_id) || ps,
+          idx,
+        );
+        return {
+          id: ps.produk_id,
+          label: ps.nama,
+          terjual: ps.qty,
+          sisa: ps.sisa,
+          _barFill: { terjual: st.fill },
+          _barStroke: { terjual: st.stroke },
+          _barDot: { terjual: st.dotBg },
+          _barDotBorder: { terjual: st.dotBorder },
+        };
+      });
       renderBarChart(stageEl, {
         data: detailRows,
         config: {
@@ -1171,17 +1296,22 @@
             ? `<div style="display:flex;flex-direction:column;gap:0.35rem;padding-bottom:0.45rem;border-bottom:1px dashed var(--color-border);">
                 ${listRows
                   .slice(0, 8)
-                  .map(
-                    (ps, idx) => `
+                  .map((ps, idx) => {
+                    const st = resolveProductChartStyle(
+                      prodById.get(ps.produk_id) || ps,
+                      idx,
+                    );
+                    return `
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;font-size:0.76rem;background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:0.42rem 0.58rem;">
                     <span style="display:inline-flex;align-items:center;gap:0.35rem;min-width:0;">
                       <strong class="mono" style="color:#1d4ed8;">#${idx + 1}</strong>
+                      <span class="ui-chart-tooltip-dot" style="${buildDotStyleAttr(st.dotBg, st.dotBorder)}"></span>
                       <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ps.nama)}</span>
                     </span>
                     <span class="mono" style="white-space:nowrap;"><strong>${formatNum(ps.qty)} terjual</strong> · <small style="color:var(--ink-muted);">Sisa ${formatNum(ps.sisa)}</small></span>
                   </div>
-                `,
-                  )
+                `;
+                  })
                   .join("")}
               </div>`
             : ""

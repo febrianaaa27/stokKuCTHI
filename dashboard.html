@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="ui-dropdown-menu.css?v=20261215a" />
     <link rel="stylesheet" href="ui-forgot-password.css?v=20261215a" />
     <link rel="stylesheet" href="ui-login.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-product-colors.css?v=20261216a" />
     <link rel="stylesheet" href="ui-select.css?v=20261210n" />
     <link rel="stylesheet" href="ui-table.css?v=20261210n" />
     <link rel="stylesheet" href="ui-toast.css?v=20261215a" />
@@ -580,27 +581,6 @@
                   >0</span
                 >
               </button>
-              <button
-                type="button"
-                class="ui-dropdown-item"
-                data-slot="dropdown-menu-item"
-                id="lockScreenBtn"
-                role="menuitem"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-                <span class="ui-dropdown-item-label">Kunci Layar</span>
-              </button>
             </div>
             <div
               class="ui-dropdown-separator"
@@ -684,6 +664,8 @@
               type="button"
               class="sidebar-trigger"
               id="sidebarTriggerBtn"
+              aria-controls="sidebar"
+              aria-expanded="false"
               aria-label="Toggle Sidebar"
               title="Toggle Sidebar (Ctrl+B)"
             >
@@ -784,14 +766,6 @@
             <div id="topbarProfileMount" class="topbar-profile-mount"></div>
           </div>
         </header>
-
-        <div
-          class="toast-region ui-toaster"
-          id="toastRegion"
-          data-slot="toast-viewport"
-          aria-live="polite"
-          aria-label="Notifikasi"
-        ></div>
 
         <!-- REVOKED SESSION NOTICE (IF DEACTIVATED BY ADMIN - NFR-S3) -->
         <div class="revoked-banner" id="revokedBanner" hidden>
@@ -1257,9 +1231,14 @@
                   type="search"
                   id="storeSearchInput"
                   class="input"
+                  aria-label="Cari nama toko atau lokasi"
                   placeholder="Cari nama toko atau lokasi..."
                 />
-                <select id="storeRegionFilter" class="input">
+                <select
+                  id="storeRegionFilter"
+                  class="input"
+                  aria-label="Filter wilayah toko"
+                >
                   <option value="all">Semua Wilayah</option>
                 </select>
               </div>
@@ -1289,11 +1268,19 @@
                   </p>
                 </div>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap">
-                  <select id="myTxPeriodFilter" class="input input-sm">
+                  <select
+                    id="myTxPeriodFilter"
+                    class="input input-sm"
+                    aria-label="Filter periode nota"
+                  >
                     <option value="1m" selected>1 Bulan Terakhir</option>
                     <option value="all">Semua Riwayat</option>
                   </select>
-                  <select id="myTxStoreFilter" class="input input-sm">
+                  <select
+                    id="myTxStoreFilter"
+                    class="input input-sm"
+                    aria-label="Filter toko riwayat nota"
+                  >
                     <option value="all">Semua Toko Aktif</option>
                   </select>
                 </div>
@@ -1306,11 +1293,13 @@
                   <thead class="ui-table-header">
                     <tr class="ui-table-row">
                       <th class="ui-table-head w-invoice">No. Nota</th>
-                      <th class="ui-table-head">Waktu</th>
-                      <th class="ui-table-head">Toko</th>
-                      <th class="ui-table-head">Penyetor</th>
-                      <th class="ui-table-head">Status</th>
-                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head col-hide-mobile">Waktu</th>
+                      <th class="ui-table-head col-hide-mobile">Toko</th>
+                      <th class="ui-table-head col-hide-mobile">Penyetor</th>
+                      <th class="ui-table-head col-hide-mobile">Status</th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Setoran Admin
+                      </th>
                       <th class="ui-table-head text-right">Total</th>
                       <th class="ui-table-head text-right">Aksi</th>
                     </tr>
@@ -1333,17 +1322,21 @@
                 </div>
               </div>
               <div class="table-wrap ui-table-container">
-                <table class="data-table ui-table">
+                <table class="data-table ui-table manual-sales-table">
                   <caption class="ui-table-caption">
                     Daftar nota penjualan produk manual kepada petani individu.
                   </caption>
                   <thead class="ui-table-header">
                     <tr class="ui-table-row">
                       <th class="ui-table-head w-invoice">No. Nota</th>
-                      <th class="ui-table-head">Waktu</th>
-                      <th class="ui-table-head">Pembeli &amp; Telp</th>
-                      <th class="ui-table-head">Alamat</th>
-                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head col-hide-mobile">Waktu</th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Pembeli &amp; Telp
+                      </th>
+                      <th class="ui-table-head col-hide-mobile">Alamat</th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Setoran Admin
+                      </th>
                       <th class="ui-table-head text-right">
                         Total &amp; Bonus
                       </th>
@@ -1602,7 +1595,7 @@
                     <h2>Keamanan PIN Akun Sendiri</h2>
                     <p>
                       Staf Sales menggunakan PIN angka minimal 4 digit untuk
-                      keamanan akun dan buka kunci layar
+                      keamanan akun
                     </p>
                   </div>
                 </div>
@@ -1646,13 +1639,6 @@
                   <div class="form-actions">
                     <button type="submit" class="btn btn-outline">
                       Ganti PIN Saya
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-accent"
-                      id="lockScreenBtn2"
-                    >
-                      Kunci Layar Sekarang
                     </button>
                   </div>
                 </form>
@@ -1768,6 +1754,7 @@
             type="button"
             class="modal-close"
             data-close-modal="saleConfirmModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -1825,6 +1812,7 @@
             type="button"
             class="modal-close"
             data-close-modal="receiptModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -1961,58 +1949,22 @@
       </div>
     </div>
 
-    <!-- MODAL: AUTO SCREEN LOCK (NFR-S6) -->
-    <div class="modal-backdrop" id="screenLockModal" hidden>
-      <div
-        class="modal-card modal-lock"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="lockModalTitle"
-      >
-        <div class="lock-icon" aria-hidden="true">⛨</div>
-        <h2 id="lockModalTitle">Layar Terkunci Otomatis</h2>
-        <p id="lockModalDesc">
-          Untuk menjaga keamanan data penjualan selama aplikasi belum tertutup,
-          buka kembali sesi <strong id="lockStaffName">Petugas</strong>
-          dengan memasukkan PIN Anda (tidak perlu login ulang).
-        </p>
-        <form id="unlockForm" class="stack-form" novalidate>
-          <input
-            type="text"
-            id="unlockPinInput"
-            class="input input-pin-masked"
-            inputmode="numeric"
-            minlength="4"
-            pattern="[0-9]*"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder="Masukkan PIN (minimal 4 angka)"
-            required
-          />
-          <div class="form-error" id="unlockPinError" hidden></div>
-          <button type="submit" class="btn btn-primary btn-block">
-            Buka Kunci Layar
-          </button>
-          <button
-            type="button"
-            class="btn btn-outline btn-block"
-            id="lockSwitchAccountBtn"
-          >
-            Keluar / Ganti Akun
-          </button>
-        </form>
-      </div>
-    </div>
+    <div
+      class="toast-region ui-toaster"
+      id="toastRegion"
+      data-slot="toast-viewport"
+      aria-live="polite"
+      aria-label="Notifikasi"
+    ></div>
 
     <script src="ui-breadcrumb.js?v=20261213a"></script>
-    <script src="ui-chart.js?v=20261215a"></script>
+    <script src="ui-product-colors.js?v=20261216b"></script>
+    <script src="ui-chart.js?v=20261216a"></script>
     <script src="ui-dropdown-menu.js?v=20261215a"></script>
     <script src="ui-select.js?v=20261210n"></script>
     <script src="ui-toast.js?v=20261215a"></script>
     <script src="ui-forgot-password.js?v=20261215a"></script>
     <script src="thermal-printer.js?v=20261213a"></script>
-    <script src="dashboard.js?v=20261215b"></script>
+    <script src="dashboard.js?v=20261216c"></script>
   </body>
 </html>

@@ -315,6 +315,16 @@ async function runTests() {
     el.dispatchEvent({ type: "pointerup" });
     await new Promise((r) => setTimeout(r, 180));
     assert.strictEqual(viewport.children.length, 0);
+
+    // pointercancel never dismisses toast
+    toast.show("Tetap tampil saat cancel", "info");
+    const cancelEl = viewport.children[0];
+    cancelEl.dispatchEvent({ type: "pointerdown", button: 0, clientX: 10 });
+    cancelEl.dispatchEvent({ type: "pointermove", clientX: 120 });
+    cancelEl.dispatchEvent({ type: "pointercancel" });
+    await new Promise((r) => setTimeout(r, 40));
+    assert.strictEqual(viewport.children.length, 1);
+    assert.strictEqual(cancelEl.style.transform, "");
   });
 
   await test("dashboard.html, admin.html, and server.js integrate ui-toast assets and viewport", () => {

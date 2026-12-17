@@ -151,6 +151,10 @@ function createFakeChartDom() {
 }
 
 function loadChartRuntime() {
+  const colorCode = fs.readFileSync(
+    path.join(__dirname, "..", "ui-product-colors.js"),
+    "utf8",
+  );
   const code = fs.readFileSync(
     path.join(__dirname, "..", "ui-chart.js"),
     "utf8",
@@ -173,6 +177,7 @@ function loadChartRuntime() {
     Date,
     RegExp,
   });
+  vm.runInContext(colorCode, ctx);
   vm.runInContext(code, ctx);
   return { api: windowObj.StokkuChart, document };
 }
@@ -358,6 +363,111 @@ async function runTests() {
     const chart = stage.querySelector('[data-slot="chart"]');
     assert.strictEqual(chart.style["--color-terjual"], "#2563eb");
     assert.strictEqual(chart.style["--color-sisa"], "#60a5fa");
+    const soldBars = stage.querySelectorAll('[data-series="terjual"]');
+    assert.ok(
+      soldBars.some((b) => (b.getAttribute("style") || "").includes("#EAB308")),
+      "AMINO BOOSTER sold bar must use yellow cap color",
+    );
+    assert.ok(
+      soldBars.some((b) => (b.getAttribute("style") || "").includes("#C82820")),
+      "PK+ CTHI sold bar must use red cap color",
+    );
+  });
+
+  test("Sold product chart bars, legend swatches, and white-cap outlines match official CTHI bottle cap colors", () => {
+    const { api, document } = loadChartRuntime();
+    const mount = document.createElement("div");
+    const stores = [{ id: "st-1", nama: "Toko Tani", aktif: true }];
+    const products = [
+      {
+        id: "p-pk",
+        kode: "PK-CTHI",
+        nama: "PK+ CTHI",
+        warna_tutup: "red",
+      },
+      {
+        id: "p-amb",
+        kode: "AMB-CTHI",
+        nama: "AMINO BOOSTER CTHI",
+        warna_tutup: "yellow",
+      },
+      {
+        id: "p-amp",
+        kode: "AMP-1L",
+        nama: "Amino Plant CTHI 1000ml",
+        warna_tutup: "white",
+      },
+      {
+        id: "p-fxs",
+        kode: "FXS-250ML",
+        nama: "FIXSYA CTHI 250ml",
+        warna_tutup: "leaf-green",
+      },
+    ];
+    const stocks = {
+      "st-1": {
+        "p-pk": { jumlah: 5 },
+        "p-amb": { jumlah: 4 },
+        "p-amp": { jumlah: 3 },
+        "p-fxs": { jumlah: 8 },
+      },
+    };
+    const storeMonthlyProductSales = {
+      "st-1": { "p-pk": 10, "p-amb": 8, "p-amp": 6, "p-fxs": 4 },
+    };
+
+    api.renderStoreSalesAnalytics(mount, {
+      stores,
+      products,
+      stocks,
+      storeMonthlyProductSales,
+      mode: "board",
+    });
+
+    const boardChart = mount
+      .querySelector("[data-board-chart]")
+      .querySelector('[data-slot="chart"]');
+    assert.strictEqual(boardChart.style["--color-prod_0"], "#C82820");
+    assert.strictEqual(boardChart.style["--color-prod_1"], "#EAB308");
+    assert.strictEqual(boardChart.style["--color-prod_2"], "#F1F5F9");
+    assert.strictEqual(boardChart.style["--color-prod_3"], "#009B2D");
+    const whiteBar = mount
+      .querySelector("[data-board-chart]")
+      .querySelector('[data-series="prod_2"]');
+    assert.ok(
+      (whiteBar.getAttribute("style") || "").includes("stroke: #94A3B8"),
+      "Amino Plant (white cap) bar must render with visible slate border stroke",
+    );
+    assert.ok(
+      boardChart
+        .querySelectorAll(".ui-chart-legend-item")
+        .some(
+          (el) =>
+            el.innerHTML.includes("background:#FFFFFF") &&
+            el.innerHTML.includes("#64748B"),
+        ),
+      "Legend swatch for Amino Plant must display white dot with rim",
+    );
+
+    const detailMount = document.createElement("div");
+    api.renderStoreSalesAnalytics(detailMount, {
+      stores,
+      products,
+      stocks,
+      storeMonthlyProductSales,
+      selectedStoreId: "st-1",
+      mode: "store-detail",
+    });
+    const detailBars = detailMount
+      .querySelector("[data-chart-mount]")
+      .querySelectorAll('[data-series="terjual"]');
+    assert.strictEqual(detailBars.length, 4);
+    assert.ok(
+      detailBars.some((b) =>
+        (b.getAttribute("style") || "").includes("#009B2D"),
+      ),
+      "Store-detail chart must paint FIXSYA bar with leaf-green cap color",
+    );
   });
 
   test("renders live shadcn BarChart data even when store is < 1 month with 0 sales, and switches to All period", () => {
@@ -470,8 +580,88 @@ async function runTests() {
     assert.ok(adminHtml.includes('id="adminStoresChartMount"'));
     assert.ok(adminHtml.includes('id="storeDetailChartMount"'));
 
+    assert.ok(
+      dashHtml.indexOf("ui-product-colors.js") <
+        dashHtml.indexOf("ui-chart.js"),
+      "ui-product-colors.js must load before ui-chart.js in dashboard.html",
+    );
+    assert.ok(
+      adminHtml.indexOf("ui-product-colors.js") <
+        adminHtml.indexOf("ui-chart.js"),
+      "ui-product-colors.js must load before ui-chart.js in admin.html",
+    );
     assert.ok(serverJs.includes('"ui-chart.css"'));
     assert.ok(serverJs.includes('"ui-chart.js"'));
+  });
+
+  test("external selectedStoreId update overrides stale focusedStoreId on board", () => {
+    const { api, document } = loadChartRuntime();
+    const mount = document.createElement("div");
+    const sList = [
+      {
+        id: "st-a",
+        nama: "Toko A",
+        wilayah_id: "reg-1",
+        tipe: "toko",
+        aktif: true,
+      },
+      {
+        id: "st-b",
+        nama: "Toko B",
+        wilayah_id: "reg-1",
+        tipe: "toko",
+        aktif: true,
+      },
+    ];
+    const pList = [
+      {
+        id: "p1",
+        nama: "Produk 1",
+        kode: "P1",
+        harga_jual: 10000,
+        aktif: true,
+      },
+    ];
+    api.renderStoreSalesAnalytics(mount, {
+      stores: sList,
+      products: pList,
+      stocks: { "st-a": { p1: { jumlah: 5 } }, "st-b": { p1: { jumlah: 5 } } },
+      transactions: [],
+      selectedStoreId: "st-a",
+      mode: "board",
+    });
+    assert.strictEqual(mount.dataset.focusedStoreId || "st-a", "st-a");
+
+    // User clicks Toko B inside board -> focusedStoreId stays st-b while external prop unchanged
+    mount.dataset.focusedStoreId = "st-b";
+    api.renderStoreSalesAnalytics(mount, {
+      stores: sList,
+      products: pList,
+      stocks: { "st-a": { p1: { jumlah: 5 } }, "st-b": { p1: { jumlah: 5 } } },
+      transactions: [],
+      selectedStoreId: "st-a",
+      mode: "board",
+    });
+    assert.strictEqual(mount.dataset.focusedStoreId, "st-b");
+
+    // External caller explicitly changes selectedStoreId back to "st-a" via another value -> must override
+    api.renderStoreSalesAnalytics(mount, {
+      stores: sList,
+      products: pList,
+      stocks: { "st-a": { p1: { jumlah: 5 } }, "st-b": { p1: { jumlah: 5 } } },
+      transactions: [],
+      selectedStoreId: "st-b",
+      mode: "board",
+    });
+    api.renderStoreSalesAnalytics(mount, {
+      stores: sList,
+      products: pList,
+      stocks: { "st-a": { p1: { jumlah: 5 } }, "st-b": { p1: { jumlah: 5 } } },
+      transactions: [],
+      selectedStoreId: "st-a",
+      mode: "board",
+    });
+    assert.strictEqual(mount.dataset.focusedStoreId, "st-a");
   });
 
   console.log(`\nAll ${passed} shadcn/ui store chart tests passed!\n`);

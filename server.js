@@ -49,6 +49,7 @@ const ALLOWED_STATIC_FILES = new Set([
   "ui-dropdown-menu.css",
   "ui-forgot-password.css",
   "ui-login.css",
+  "ui-product-colors.css",
   "ui-select.css",
   "ui-table.css",
   "ui-toast.css",
@@ -60,6 +61,7 @@ const ALLOWED_STATIC_FILES = new Set([
   "ui-chart.js",
   "ui-dropdown-menu.js",
   "ui-forgot-password.js",
+  "ui-product-colors.js",
   "ui-select.js",
   "ui-toast.js",
   "favicon.ico",
@@ -80,23 +82,33 @@ function createRequestHandler({
   async function ensureReady() {
     if (!supabase) return { connected: false };
     if (readyPromise) return readyPromise;
-    readyPromise = (async () => {
-      const status = await supabase.init();
-      if (status.connected) {
-        try {
-          await supabase.hydrateDb(db);
-          console.log("  [StokKu] Supabase PostgreSQL connected & synced.");
-        } catch (err) {
-          console.warn("  [StokKu] Supabase sync skipped:", err.message);
+    const pending = (async () => {
+      try {
+        const status = await supabase.init();
+        if (status.connected) {
+          try {
+            await supabase.hydrateDb(db);
+            console.log("  [StokKu] Supabase PostgreSQL connected & synced.");
+          } catch (err) {
+            console.warn("  [StokKu] Supabase sync skipped:", err.message);
+            readyPromise = null;
+          }
+        } else {
+          console.warn(
+            `  [StokKu] Running on local JSON store (${status.reason}): ${status.message}`,
+          );
+          if (status.reason && status.reason !== "no_credentials") {
+            readyPromise = null;
+          }
         }
-      } else {
-        console.warn(
-          `  [StokKu] Running on local JSON store (${status.reason}): ${status.message}`,
-        );
+        return status;
+      } catch (err) {
+        readyPromise = null;
+        throw err;
       }
-      return status;
     })();
-    return readyPromise;
+    readyPromise = pending;
+    return pending;
   }
 
   const liveClients = new Set();
@@ -115,7 +127,7 @@ function createRequestHandler({
     } catch (_) {}
   }
 
-  const handleRequest = (req, res) => {
+  const handleRequest = async (req, res) => {
     const urlPath = (req.url || "/").split("?")[0];
 
     if (devLiveReload && urlPath === LIVE_RELOAD_PATH) {
@@ -142,8 +154,10 @@ function createRequestHandler({
 
     // Route all /api and /api/* requests through the REST API handler
     if (urlPath === "/api" || urlPath.startsWith("/api/")) {
-      handleApiRequest(req, res, db, { emailSender, resetCooldownMs });
-      return;
+      return await handleApiRequest(req, res, db, {
+        emailSender,
+        resetCooldownMs,
+      });
     }
 
     let decodedUrlPath;
@@ -184,18 +198,8 @@ function createRequestHandler({
       return;
     }
 
-    fs.readFile(filePath, (err, content) => {
-      if (err) {
-        res.writeHead(err.code === "ENOENT" ? 404 : 500, {
-          ...SECURITY_HEADERS,
-          "Content-Type": "text/plain; charset=utf-8",
-        });
-        res.end(
-          err.code === "ENOENT" ? "404 Not Found" : "500 Internal Server Error",
-        );
-        return;
-      }
-
+    try {
+      const content = await fs.promises.readFile(filePath);
       const ext = path.extname(filePath).toLowerCase();
       let body = content;
       if (devLiveReload && ext === ".html") {
@@ -212,7 +216,19 @@ function createRequestHandler({
         "Cache-Control": "no-store",
       });
       res.end(body);
-    });
+    } catch (err) {
+      if (!res.headersSent) {
+        res.writeHead(err.code === "ENOENT" ? 404 : 500, {
+          ...SECURITY_HEADERS,
+          "Content-Type": "text/plain; charset=utf-8",
+        });
+      }
+      if (!res.writableEnded) {
+        res.end(
+          err.code === "ENOENT" ? "404 Not Found" : "500 Internal Server Error",
+        );
+      }
+    }
   };
 
   const cleanup = () => {

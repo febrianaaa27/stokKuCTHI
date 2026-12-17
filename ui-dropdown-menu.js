@@ -50,7 +50,7 @@
   function sanitizeHref(href) {
     const val = String(href || "").trim();
     if (!val) return "";
-    if (/^(\/|[a-z0-9_./-]+\.html([?#].*)?)$/i.test(val)) return val;
+    if (/^(\/(?!\/)|[a-z0-9_./-]+\.html([?#].*)?)$/i.test(val)) return val;
     return "";
   }
 
@@ -175,6 +175,15 @@
       onOpen = null,
     } = options;
 
+    Array.from(openMenus).forEach((prevEntry) => {
+      if (
+        !prevEntry?.root?.isConnected ||
+        (typeof hostEl.contains === "function" &&
+          hostEl.contains(prevEntry.root))
+      ) {
+        openMenus.delete(prevEntry);
+      }
+    });
     hostEl.innerHTML = "";
     const root = document.createElement("div");
     root.className = "ui-dropdown";

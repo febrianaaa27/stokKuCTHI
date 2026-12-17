@@ -120,7 +120,7 @@
         "Update antar perangkat ≤ 5 detik via WebSocket, otomatis beralih ke polling 30 detik bila koneksi terputus.",
       nfr_4_t: "Keamanan Sesi & Hash",
       nfr_4_d:
-        "TLS 1.2+, password Argon2/Bcrypt, batas 5x gagal login / 15 menit, dan kunci layar otomatis 10 menit.",
+        "TLS 1.2+, password Argon2/Bcrypt, batas 5x gagal login / 15 menit, serta pembaruan token sesi otomatis.",
       sim_queue_label: "ANTREAN SINKRONISASI PERANGKAT A07",
       sim_sync_now: "Sambung & Sinkronkan",
       sim_reset_queue: "Ulangi Skenario",

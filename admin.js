@@ -8,9 +8,11 @@
 
   const FALLBACK_STORAGE_KEY = "stokku_dashboard_state_v1";
   const ADMIN_SESSION_KEY = "stokku_admin_session_v1";
-  const ADMIN_SCREEN_LOCK_KEY = "stokku_admin_screen_locked_v1";
-  const ADMIN_VERIFIER_KEY = "stokku_admin_verifier_v1";
-  const ADMIN_INACTIVITY_LOCK_MS = 10 * 60 * 1000;
+
+  try {
+    sessionStorage.removeItem("stokku_admin_screen_locked_v1");
+    sessionStorage.removeItem("stokku_admin_verifier_v1");
+  } catch (_) {}
 
   const isBrowserOnline = () =>
     typeof navigator === "undefined" || navigator.onLine !== false;
@@ -45,9 +47,12 @@
   let accessToken = null;
   let refreshToken = null;
   let refreshPromise = null;
+  let syncEpoch = 0;
   let currentAdminUser = null;
   let apiAvailable = true;
   let sseSource = null;
+  let isPrintBusy = false;
+  let settingsFormDirty = false;
   let activeView = "overview";
   let activeReceiptTarget = {
     kind: "tx",
@@ -61,185 +66,46 @@
   let activeWithdrawStoreId = null;
   let withdrawDeleteMode = false;
   let restockLowStockOnly = false;
-  let inactivityTimer = null;
-  let lastActivityAt = Date.now();
   let lastNotifiedLowStockSig = "";
   const LOW_STOCK_NOTIFY_MAX = 2;
 
-  function utf8Bytes(input) {
-    const str = String(input || "");
-    if (typeof TextEncoder !== "undefined") {
-      return Array.from(new TextEncoder().encode(str));
-    }
-    const out = [];
-    for (let i = 0; i < str.length; i += 1) {
-      out.push(str.charCodeAt(i) & 0xff);
-    }
-    return out;
-  }
-
-  function sha256Hex(input) {
-    const bytes = utf8Bytes(input);
-    const rightRotate = (value, amount) =>
-      (value >>> amount) | (value << (32 - amount));
-    const maxWord = 0x100000000;
-    const strBitLen = bytes.length * 8;
-    const hash = [
-      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
-      0x1f83d9ab, 0x5be0cd19,
-    ];
-    const k = [
-      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
-      0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
-      0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
-      0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
-      0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-      0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-      0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
-      0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-      0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-    ];
-    bytes.push(0x80);
-    while (bytes.length % 64 !== 56) bytes.push(0);
-    const bitLenHi = Math.floor(strBitLen / maxWord);
-    const bitLenLo = strBitLen >>> 0;
-    for (let i = 24; i >= 0; i -= 8) bytes.push((bitLenHi >>> i) & 0xff);
-    for (let i = 24; i >= 0; i -= 8) bytes.push((bitLenLo >>> i) & 0xff);
-    const w = new Array(64);
-    for (let offset = 0; offset < bytes.length; offset += 64) {
-      for (let i = 0; i < 16; i += 1) {
-        const j = offset + i * 4;
-        w[i] =
-          ((bytes[j] << 24) |
-            (bytes[j + 1] << 16) |
-            (bytes[j + 2] << 8) |
-            bytes[j + 3]) >>>
-          0;
-      }
-      for (let i = 16; i < 64; i += 1) {
-        const s0 =
-          rightRotate(w[i - 15], 7) ^
-          rightRotate(w[i - 15], 18) ^
-          (w[i - 15] >>> 3);
-        const s1 =
-          rightRotate(w[i - 2], 17) ^
-          rightRotate(w[i - 2], 19) ^
-          (w[i - 2] >>> 10);
-        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
-      }
-      let [a, b, c, d, e, f, g, h] = hash;
-      for (let i = 0; i < 64; i += 1) {
-        const S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
-        const ch = (e & f) ^ (~e & g);
-        const temp1 = (h + S1 + ch + k[i] + w[i]) >>> 0;
-        const S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
-        const maj = (a & b) ^ (a & c) ^ (b & c);
-        const temp2 = (S0 + maj) >>> 0;
-        h = g;
-        g = f;
-        f = e;
-        e = (d + temp1) >>> 0;
-        d = c;
-        c = b;
-        b = a;
-        a = (temp1 + temp2) >>> 0;
-      }
-      hash[0] = (hash[0] + a) >>> 0;
-      hash[1] = (hash[1] + b) >>> 0;
-      hash[2] = (hash[2] + c) >>> 0;
-      hash[3] = (hash[3] + d) >>> 0;
-      hash[4] = (hash[4] + e) >>> 0;
-      hash[5] = (hash[5] + f) >>> 0;
-      hash[6] = (hash[6] + g) >>> 0;
-      hash[7] = (hash[7] + h) >>> 0;
-    }
-    return hash.map((v) => v.toString(16).padStart(8, "0")).join("");
-  }
-
-  function saveAdminVerifier(username, secret) {
+  function saveAdminFallbackState() {
     try {
-      const cleanUser = String(username || "")
-        .trim()
-        .toLowerCase();
-      if (!cleanUser || !secret) return;
-      const salt =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-      let digest = `${salt}:${cleanUser}:${secret}`;
-      for (let i = 0; i < 200; i += 1) {
-        digest = sha256Hex(`${salt}:${i}:${digest}`);
+      if (currentAdminUser?.peran === "admin") {
+        localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(state));
       }
-      sessionStorage.setItem(
-        ADMIN_VERIFIER_KEY,
-        JSON.stringify({ u: cleanUser, s: salt, d: digest }),
-      );
     } catch (_) {}
   }
 
-  function clearAdminVerifier() {
+  function loadAdminFallbackState() {
     try {
-      sessionStorage.removeItem(ADMIN_VERIFIER_KEY);
-    } catch (_) {}
-  }
-
-  function verifyAdminVerifier(username, secret) {
-    try {
-      const raw = sessionStorage.getItem(ADMIN_VERIFIER_KEY);
-      if (!raw) return { hasVerifier: false, valid: false };
+      const raw = localStorage.getItem(FALLBACK_STORAGE_KEY);
+      if (!raw) return false;
       const parsed = JSON.parse(raw);
-      const cleanUser = String(username || "")
-        .trim()
-        .toLowerCase();
-      if (!parsed?.s || !parsed?.d || parsed.u !== cleanUser) {
-        return { hasVerifier: false, valid: false };
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        Array.isArray(parsed.stores)
+      ) {
+        state = { ...state, ...parsed };
+        return true;
       }
-      let digest = `${parsed.s}:${cleanUser}:${secret}`;
-      for (let i = 0; i < 200; i += 1) {
-        digest = sha256Hex(`${parsed.s}:${i}:${digest}`);
-      }
-      return { hasVerifier: true, valid: digest === parsed.d };
-    } catch (_) {
-      return { hasVerifier: false, valid: false };
-    }
-  }
-
-  function isAdminScreenLocked() {
-    try {
-      return sessionStorage.getItem(ADMIN_SCREEN_LOCK_KEY) === "1";
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function setAdminScreenLocked(locked) {
-    try {
-      if (locked) sessionStorage.setItem(ADMIN_SCREEN_LOCK_KEY, "1");
-      else sessionStorage.removeItem(ADMIN_SCREEN_LOCK_KEY);
     } catch (_) {}
-  }
-
-  function stopAdminInactivity() {
-    if (inactivityTimer) {
-      clearTimeout(inactivityTimer);
-      inactivityTimer = null;
-    }
+    return false;
   }
 
   function saveAdminSession() {
     try {
       if (currentAdminUser?.peran === "admin") {
-        sessionStorage.setItem(
-          ADMIN_SESSION_KEY,
-          JSON.stringify({
-            accessToken: accessToken || null,
-            refreshToken: refreshToken || null,
-            user: currentAdminUser,
-          }),
-        );
+        const serialized = JSON.stringify({
+          accessToken: accessToken || null,
+          refreshToken: refreshToken || null,
+          user: currentAdminUser,
+        });
+        localStorage.setItem(ADMIN_SESSION_KEY, serialized);
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
       } else {
+        localStorage.removeItem(ADMIN_SESSION_KEY);
         sessionStorage.removeItem(ADMIN_SESSION_KEY);
       }
     } catch (_) {}
@@ -247,115 +113,32 @@
 
   function loadAdminSession() {
     try {
-      const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
+      const raw =
+        localStorage.getItem(ADMIN_SESSION_KEY) ||
+        sessionStorage.getItem(ADMIN_SESSION_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch (_) {
       return null;
     }
   }
 
-  function resetAdminInactivity() {
-    stopAdminInactivity();
-    lastActivityAt = Date.now();
-    if (!currentAdminUser || currentAdminUser.peran !== "admin") return;
-    const shell = document.getElementById("adminShell");
-    const lockModal = document.getElementById("adminLockModal");
-    if ((shell && shell.hidden) || (lockModal && !lockModal.hidden)) return;
-    inactivityTimer = setTimeout(() => {
-      lockAdminSessionForReauth(
-        "Layar Admin terkunci otomatis karena tidak ada aktivitas.",
-      );
-    }, ADMIN_INACTIVITY_LOCK_MS);
-  }
-
-  function lockAdminSessionForReauth(reasonMsg = "", options = {}) {
-    if (!currentAdminUser || currentAdminUser.peran !== "admin") {
-      showAdminLoginGate(reasonMsg);
-      return;
-    }
-    if (options.clearTokens) {
-      if (sseSource) {
-        sseSource.close();
-        sseSource = null;
-      }
-      accessToken = null;
-      refreshToken = null;
-      refreshPromise = null;
-    }
-    saveAdminSession();
-    setAdminScreenLocked(true);
-    stopAdminInactivity();
-    showAdminDashboardShell();
-
-    const lockModal = document.getElementById("adminLockModal");
-    if (!lockModal) {
-      showAdminLoginGate(reasonMsg);
-      return;
-    }
-    const descEl = document.getElementById("adminLockModalDesc");
-    if (descEl) {
-      descEl.textContent = "";
-      const prefix =
-        reasonMsg || "Masukkan kembali Password Admin untuk membuka sesi ";
-      descEl.appendChild(
-        document.createTextNode(
-          reasonMsg
-            ? `${reasonMsg} Masukkan kembali Password Admin untuk sesi `
-            : prefix,
-        ),
-      );
-      const strong = document.createElement("strong");
-      strong.id = "adminLockUserLabel";
-      strong.textContent = `${currentAdminUser.nama || "Admin"} (@${currentAdminUser.username})`;
-      descEl.appendChild(strong);
-      descEl.appendChild(document.createTextNode(" tanpa perlu login ulang."));
-    }
-    const pwEl = document.getElementById("adminUnlockPassword");
-    if (pwEl) pwEl.value = "";
-    const errEl = document.getElementById("adminUnlockError");
-    if (errEl) {
-      errEl.textContent = "";
-      errEl.hidden = true;
-    }
-    lockModal.hidden = false;
-    if (pwEl && typeof pwEl.focus === "function") pwEl.focus();
-  }
-
-  function checkAdminResumeLock() {
-    if (!currentAdminUser || currentAdminUser.peran !== "admin") return;
-    const shell = document.getElementById("adminShell");
-    if (shell && shell.hidden) return;
-    const lockModal = document.getElementById("adminLockModal");
-    if (isAdminScreenLocked()) {
-      if (lockModal && lockModal.hidden) {
-        lockAdminSessionForReauth(
-          "Layar Admin masih terkunci. Masukkan Password Admin untuk melanjutkan.",
-        );
-      }
-      return;
-    }
-    if (Date.now() - lastActivityAt >= ADMIN_INACTIVITY_LOCK_MS) {
-      lockAdminSessionForReauth(
-        "Layar Admin terkunci otomatis setelah perangkat tidak aktif.",
-      );
-      return;
-    }
-    resetAdminInactivity();
-  }
-
   function showAdminLoginGate(message = "") {
+    syncEpoch += 1;
     if (sseSource) {
       sseSource.close();
       sseSource = null;
     }
-    stopAdminInactivity();
-    setAdminScreenLocked(false);
-    clearAdminVerifier();
     accessToken = null;
     refreshToken = null;
     refreshPromise = null;
     currentAdminUser = null;
     lastNotifiedLowStockSig = "";
+    pendingRestockDraft = null;
+    activeDetailStoreId = null;
+    activeVerifyDeposit = null;
+    activeWithdrawStoreId = null;
+    settingsFormDirty = false;
+    activeView = "overview";
     saveAdminSession();
     try {
       localStorage.removeItem(FALLBACK_STORAGE_KEY);
@@ -363,9 +146,29 @@
     state.metrics = null;
     state.offlineQueue = [];
     state.users = [];
+    state.regions = [];
+    state.stores = [];
+    state.products = [];
+    state.stocks = {};
+    state.transactions = [];
+    state.manualSales = [];
+    state.mutations = [];
     state.auditLogs = [];
     state.storeMonthlyProductSales = null;
     state.storeAllTimeProductSales = null;
+    const rowsEl = document.getElementById("restockRows");
+    if (rowsEl) rowsEl.innerHTML = "";
+    ["adminLoginPassword", "restockNote"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    ["adminOverviewChartMount", "adminStoresChartMount"].forEach((id) => {
+      const m = document.getElementById(id);
+      if (m?.dataset) {
+        delete m.dataset.focusedStoreId;
+        delete m.dataset.lastSelectedProp;
+      }
+    });
     [
       "storeModal",
       "productModal",
@@ -376,7 +179,6 @@
       "restockConfirmModal",
       "verifyDepositModal",
       "receiptModal",
-      "adminLockModal",
     ].forEach((id) => {
       const m = document.getElementById(id);
       if (m) m.hidden = true;
@@ -392,11 +194,6 @@
     document.getElementById("adminLoginScreen").hidden = true;
     document.getElementById("adminShell").hidden = false;
     document.getElementById("adminLoginError").hidden = true;
-    if (!isAdminScreenLocked()) {
-      const lockModal = document.getElementById("adminLockModal");
-      if (lockModal) lockModal.hidden = true;
-      resetAdminInactivity();
-    }
   }
 
   // --------------------------------------------------------------------------
@@ -458,9 +255,9 @@
             err.message || "Sesi Admin dicabut: akun dinonaktifkan.",
           );
         } else if (err?.status === 401) {
-          lockAdminSessionForReauth("Sesi token berakhir.", {
-            clearTokens: true,
-          });
+          showAdminLoginGate(
+            "Sesi Admin berakhir atau dicabut. Silakan masuk kembali.",
+          );
         }
         return false;
       } finally {
@@ -575,8 +372,6 @@
       accessToken = res.accessToken;
       refreshToken = res.refreshToken;
       currentAdminUser = res.user;
-      setAdminScreenLocked(false);
-      saveAdminVerifier(res.user.username, password);
       saveAdminSession();
       document.getElementById("adminLoginPassword").value = "";
       setAdminLoginErrorState("");
@@ -614,11 +409,20 @@
       currentAdminUser?.peran !== "admin"
     )
       return;
+    const myEpoch = ++syncEpoch;
+    const expectedAdminId = currentAdminUser?.id || null;
     try {
       const [snap, metrics] = await Promise.all([
         apiFetch("/api/bootstrap"),
         apiFetch("/api/admin/metrics").catch(() => null),
       ]);
+      if (
+        myEpoch !== syncEpoch ||
+        !currentAdminUser ||
+        (expectedAdminId && snap.user?.id && snap.user.id !== expectedAdminId)
+      ) {
+        return;
+      }
       if (snap.user?.peran !== "admin") {
         showAdminLoginGate("403 Forbidden: Akses Admin diperlukan.");
         return;
@@ -642,16 +446,14 @@
       state.storeAllTimeProductSales = snap.storeAllTimeProductSales || null;
       state.lastSyncAt = snap.serverTime || new Date().toISOString();
       apiAvailable = true;
-      localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(state));
+      saveAdminFallbackState();
       renderAll();
       maybeNotifyLowStock();
     } catch (err) {
       if (err.status === 403) {
         showAdminLoginGate(err.message || "Akses Admin dicabut.");
       } else if (err.status === 401) {
-        lockAdminSessionForReauth("Sesi token berakhir.", {
-          clearTokens: true,
-        });
+        showAdminLoginGate("Sesi Admin berakhir. Silakan masuk kembali.");
       } else if (err.status === 404) {
         apiAvailable = false;
         showToast(
@@ -757,6 +559,24 @@
 
   const getStore = (id) => state.stores.find((s) => s.id === id);
   const getProduct = (id) => state.products.find((p) => p.id === id);
+
+  function getProductCapAttrAndBadge(prod, variant = "pill") {
+    const pc = window.StokkuProductColors;
+    if (!pc || !prod) {
+      return { cls: "", styleAttr: "", pillHtml: "", dotHtml: "" };
+    }
+    const theme = pc.resolveCapPresetByProduct(prod);
+    if (!theme || theme.isDefault) {
+      return { cls: "", styleAttr: "", pillHtml: "", dotHtml: "" };
+    }
+    const vars = pc.buildCapCssVars(theme);
+    return {
+      cls: "has-cap-theme",
+      styleAttr: vars ? ` style="${escapeHtml(vars)}"` : "",
+      pillHtml: pc.renderCapBadgeHtml(theme, variant),
+      dotHtml: pc.renderCapBadgeHtml(theme, "dot"),
+    };
+  }
   const getRegionName = (id) =>
     state.regions.find((r) => r.id === id)?.nama || "-";
   const getAvailableStoreRegions = ({ activeStoresOnly = false } = {}) => {
@@ -1024,42 +844,6 @@
 
   function maybeNotifyLowStock() {
     if (!currentAdminUser || currentAdminUser.peran !== "admin") return;
-    const lockModal = document.getElementById("adminLockModal");
-    if (lockModal && !lockModal.hidden) return;
-    const { lowStockItems } = getAdminAlertSummary();
-    if (!lowStockItems.length) {
-      lastNotifiedLowStockSig = "";
-      return;
-    }
-    const sig = lowStockItems
-      .map((i) => `${i.store.id}:${i.product.id}=${i.qty}`)
-      .join("|");
-    if (sig === lastNotifiedLowStockSig) return;
-    lastNotifiedLowStockSig = sig;
-    showToast(formatAdminLowStockPreview(lowStockItems), "warning", {
-      title: `Stok di Toko Tinggal ≤ ${LOW_STOCK_NOTIFY_MAX}`,
-      actionProps: {
-        children: "Restock",
-        onClick: () => switchView("restock"),
-      },
-    });
-  }
-
-  function formatAdminLowStockPreview(lowStockItems = []) {
-    const preview = lowStockItems
-      .slice(0, 3)
-      .map(
-        (item) => `${item.store.nama}: ${item.product.nama} (sisa ${item.qty})`,
-      )
-      .join(" · ");
-    const rest = lowStockItems.length - 3;
-    return rest > 0 ? `${preview} · +${rest} lainnya` : preview;
-  }
-
-  function maybeNotifyLowStock() {
-    if (!currentAdminUser || currentAdminUser.peran !== "admin") return;
-    const lockModal = document.getElementById("adminLockModal");
-    if (lockModal && !lockModal.hidden) return;
     const { lowStockItems } = getAdminAlertSummary();
     if (!lowStockItems.length) {
       lastNotifiedLowStockSig = "";
@@ -1118,17 +902,20 @@
   }
 
   function toggleSidebarShell() {
+    const trig = document.getElementById("sidebarTriggerBtn");
     if (window.innerWidth <= 860) {
       applySidebarCollapsedState();
       const sb = document.getElementById("sidebar");
       const open = !sb.classList.contains("is-open");
       sb.classList.toggle("is-open", open);
       document.getElementById("sidebarBackdrop").hidden = !open;
+      if (trig) trig.setAttribute("aria-expanded", String(open));
       return;
     }
     const shell = document.getElementById("adminShell");
     const nextCollapsed = shell.dataset.sidebarState !== "collapsed";
     shell.dataset.sidebarState = nextCollapsed ? "collapsed" : "expanded";
+    if (trig) trig.setAttribute("aria-expanded", String(!nextCollapsed));
     try {
       localStorage.setItem(SIDEBAR_COLLAPSE_KEY, nextCollapsed ? "1" : "0");
     } catch (_) {}
@@ -1138,6 +925,10 @@
   function closeMobileSidebar() {
     document.getElementById("sidebar").classList.remove("is-open");
     document.getElementById("sidebarBackdrop").hidden = true;
+    const trig = document.getElementById("sidebarTriggerBtn");
+    if (trig && window.innerWidth <= 860) {
+      trig.setAttribute("aria-expanded", "false");
+    }
     closeSidebarPopovers();
   }
 
@@ -1228,15 +1019,6 @@
               badge: adminAlerts.total > 0 ? adminAlerts.total : "",
               badgeAlert: adminAlerts.total > 0,
               onSelect: openAdminNotifications,
-            },
-            {
-              id: "topbarProfileLockBtn",
-              icon: "lock",
-              label: "Kunci Layar Admin",
-              onSelect: () =>
-                lockAdminSessionForReauth(
-                  "Layar dikunci manual. Masukkan Password Admin untuk membuka kembali.",
-                ),
             },
           ],
           [
@@ -1372,27 +1154,53 @@
       b.addEventListener("click", () => {
         const [sId, pId] = b.dataset.quickRestock.split(":");
         switchView("restock");
-        document.getElementById("restockStore").value = sId;
-        const firstSel = document.querySelector("#restockRows .restock-prod");
-        if (firstSel) firstSel.value = pId;
+        const storeSel = document.getElementById("restockStore");
+        if (storeSel && sId) storeSel.value = sId;
+        if (pId) addOrIncrementRestockProduct(pId, 10);
+        renderRestockStoreCards();
+        syncRestockLiveIndicators();
       });
     });
 
-    document.getElementById("overviewLocationBody").innerHTML = state.stores
-      .map(
-        (s) => `
-      <tr>
-        <td><strong>${escapeHtml(s.nama)}</strong></td>
-        <td><span class="badge badge-neutral">TOKO</span></td>
-        <td>${escapeHtml(getRegionName(s.wilayah_id))}</td>
-        <td>${escapeHtml(s.nama_pic)}<br><small class="mono">${escapeHtml(s.kontak_pic)}</small></td>
+    const overviewBodyEl = document.getElementById("overviewLocationBody");
+    overviewBodyEl.innerHTML = state.stores
+      .map((s) => {
+        const regName = getRegionName(s.wilayah_id);
+        const totalUnits = getStoreTotalStock(s.id);
+        const stockVal = getStoreStockValue(s.id);
+        const metaParts = [regName, s.nama_pic, s.kontak_pic].filter(Boolean);
+        return `
+      <tr class="overview-store-row" data-overview-store="${escapeHtml(s.id)}" tabindex="0" role="button" aria-label="Lihat detail stok ${escapeHtml(s.nama)}" title="Ketuk untuk lihat detail stok toko">
+        <td>
+          <strong>${escapeHtml(s.nama)}</strong>
+          <div class="store-meta-mobile">${escapeHtml(metaParts.join(" · "))}</div>
+        </td>
+        <td class="col-hide-mobile"><span class="badge badge-neutral">TOKO</span></td>
+        <td class="col-hide-mobile">${escapeHtml(regName)}</td>
+        <td class="col-hide-mobile">${escapeHtml(s.nama_pic)}<br><small class="mono">${escapeHtml(s.kontak_pic)}</small></td>
         <td><span class="badge ${s.aktif ? "badge-emerald" : "badge-danger"}">${s.aktif ? "Aktif" : "Nonaktif"}</span></td>
-        <td class="mono"><strong>${formatNum(getStoreTotalStock(s.id))}</strong></td>
-        <td class="mono">${formatRp(getStoreStockValue(s.id))}</td>
+        <td class="text-right overview-stok-col">
+          <strong class="mono">${formatNum(totalUnits)}</strong> <small style="color:var(--ink-muted)">unit</small>
+          <div class="store-value-mobile mono">${formatRp(stockVal)}</div>
+        </td>
+        <td class="col-hide-mobile mono text-right">${formatRp(stockVal)}</td>
       </tr>
-    `,
-      )
+    `;
+      })
       .join("");
+    overviewBodyEl.querySelectorAll("[data-overview-store]").forEach((row) => {
+      row.addEventListener("click", () => {
+        if (row.dataset.overviewStore) {
+          openStoreDetailModal(row.dataset.overviewStore);
+        }
+      });
+      row.addEventListener("keydown", (e) => {
+        if ((e.key === "Enter" || e.key === " ") && row.dataset.overviewStore) {
+          e.preventDefault();
+          openStoreDetailModal(row.dataset.overviewStore);
+        }
+      });
+    });
 
     const overviewChartMount = document.getElementById(
       "adminOverviewChartMount",
@@ -1512,21 +1320,30 @@
       ? list
           .map((s) => {
             const totalStock = getStoreTotalStock(s.id);
+            const regName = getRegionName(s.wilayah_id);
+            const metaLine = [
+              regName,
+              s.nama_pic,
+              `${formatNum(totalStock)} unit`,
+            ]
+              .filter(Boolean)
+              .join(" · ");
             return `
           <tr>
             <td>
               <button type="button" class="btn-link" data-detail-store="${escapeHtml(s.id)}" style="background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--bg-forest);cursor:pointer;text-align:left;">${escapeHtml(s.nama)}</button>
               <div style="font-size:0.74rem;color:var(--ink-muted);">${escapeHtml(s.alamat)}</div>
+              <div class="store-meta-mobile">${escapeHtml(metaLine)}</div>
             </td>
-            <td><span class="badge badge-neutral">toko</span></td>
-            <td>${escapeHtml(getRegionName(s.wilayah_id))}</td>
-            <td>${escapeHtml(s.nama_pic)}<div class="mono" style="font-size:0.74rem;">${escapeHtml(s.kontak_pic)}</div></td>
-            <td class="mono">${escapeHtml(s.zona_waktu)}</td>
-            <td class="mono"><strong>${formatNum(totalStock)}</strong></td>
-            <td class="mono">v${s.versi || 1}</td>
+            <td class="col-hide-mobile"><span class="badge badge-neutral">toko</span></td>
+            <td class="col-hide-mobile">${escapeHtml(regName)}</td>
+            <td class="col-hide-mobile">${escapeHtml(s.nama_pic)}<div class="mono" style="font-size:0.74rem;">${escapeHtml(s.kontak_pic)}</div></td>
+            <td class="mono col-hide-mobile">${escapeHtml(s.zona_waktu)}</td>
+            <td class="mono col-hide-mobile"><strong>${formatNum(totalStock)}</strong></td>
+            <td class="mono col-hide-mobile">v${s.versi || 1}</td>
             <td><span class="badge ${s.aktif ? "badge-emerald" : "badge-danger"}">${s.aktif ? "Aktif" : "Nonaktif"}</span></td>
             <td>
-              <div class="btn-group-inline">
+              <div class="btn-group-inline user-actions-group">
                 <button type="button" class="btn btn-sm btn-outline" data-detail-store="${escapeHtml(s.id)}">Detail</button>
                 <button type="button" class="btn btn-sm btn-outline" data-edit-store="${escapeHtml(s.id)}">Edit</button>
                 ${totalStock > 0 ? `<button type="button" class="btn btn-sm btn-outline" data-withdraw-store="${escapeHtml(s.id)}">Tarik Stok</button>` : ""}
@@ -1813,7 +1630,7 @@
             const regF = document.getElementById("storeRegionFilter");
             if (regF) {
               regF.value = store.wilayah_id;
-              window.StokkuSelect?.refresh(regF);
+              window.StokKuSelect?.enhanceSelect?.(regF);
             }
             switchView("stores");
           },
@@ -1869,7 +1686,7 @@
           .map((p) => {
             const qty = state.stocks[store.id]?.[p.id]?.jumlah ?? 0;
             const sold1m = sold1mMap.get(p.id) || 0;
-            return `<tr><td class="mono">${escapeHtml(p.kode)}</td><td>${escapeHtml(p.nama)}</td><td class="mono">${sold1m > 0 ? `<span class="badge badge-emerald">${formatNum(sold1m)} terjual</span>` : '<span style="color:var(--ink-muted);">0</span>'}</td><td class="mono"><strong>${formatNum(qty)}</strong> ${qty === 0 ? '<span class="badge badge-danger" style="margin-left:0.35rem;">Stok 0</span>' : ""}</td></tr>`;
+            return `<tr><td class="mono col-hide-mobile">${escapeHtml(p.kode)}</td><td><strong>${escapeHtml(p.nama)}</strong><div class="prod-code-mobile">${escapeHtml(p.kode)}</div></td><td class="mono">${sold1m > 0 ? `<span class="badge badge-emerald">${formatNum(sold1m)} terjual</span>` : '<span style="color:var(--ink-muted);">0</span>'}</td><td class="mono"><strong>${formatNum(qty)}</strong> ${qty === 0 ? '<span class="badge badge-danger" style="margin-left:0.35rem;">Stok 0</span>' : ""}</td></tr>`;
           })
           .join("")
       : '<tr><td colspan="4" style="text-align:center;color:var(--ink-muted);">Belum ada produk.</td></tr>';
@@ -2321,8 +2138,9 @@
               queued > 0
                 ? `<span class="badge badge-emerald">+${formatNum(queued)} di batch</span>`
                 : "";
+            const cap = getProductCapAttrAndBadge(p, "compact");
             return `
-            <div class="restock-prod-card ${queued > 0 ? "is-in-batch" : ""}" data-catalog-prod="${p.id}">
+            <div class="restock-prod-card ${cap.cls}${queued > 0 ? " is-in-batch" : ""}" data-catalog-prod="${p.id}"${cap.styleAttr}>
               <button type="button" class="restock-prod-tap" data-tap-restock-prod="${p.id}" title="Klik untuk menambah ke daftar restock">
                 <div class="restock-prod-title">${escapeHtml(p.nama)}</div>
                 <div class="restock-prod-sku">
@@ -2448,7 +2266,10 @@
         ? '<option value="">-- Pilih Toko Tujuan --</option>'
         : '<option value="">-- Tidak ada toko aktif --</option>') +
       activeStores
-        .map((s) => `<option value="${s.id}">${escapeHtml(s.nama)}</option>`)
+        .map(
+          (s) =>
+            `<option value="${escapeHtml(s.id)}">${escapeHtml(s.nama)}</option>`,
+        )
         .join("");
     if (activeStores.some((s) => s.id === prevS)) storeSel.value = prevS;
     else if (!prevS && activeStores.length) storeSel.value = activeStores[0].id;
@@ -2510,19 +2331,33 @@
 
     document.getElementById("restockHistoryBody").innerHTML = masuk.length
       ? masuk
-          .map(
-            (m) => `
+          .map((m) => {
+            const storeName = getStore(m.toko_id)?.nama || m.toko_nama || "-";
+            const prodName =
+              getProduct(m.produk_id)?.nama || m.produk_nama || "-";
+            const mobileSummary = [storeName, prodName, m.pengguna]
+              .filter(Boolean)
+              .join(" · ");
+            return `
           <tr class="ui-table-row">
-            <td class="ui-table-cell"><div class="mono font-medium">${formatDateTime(m.waktu_kejadian, getStore(m.toko_id)?.zona_waktu)}</div><small class="mono" style="color:var(--ink-muted);" title="${escapeHtml(m.batch_id || "-")}">${m.batch_id ? `Batch #${escapeHtml(String(m.batch_id).slice(-6))}` : "-"}</small>${m.catatan ? `<div style="font-size:0.72rem;color:var(--ink-muted);max-width:220px;white-space:normal;">${escapeHtml(m.catatan)}</div>` : ""}</td>
-            <td class="ui-table-cell">${escapeHtml(getStore(m.toko_id)?.nama || m.toko_nama || "-")}</td>
-            <td class="ui-table-cell">${escapeHtml(getProduct(m.produk_id)?.nama || m.produk_nama || "-")}</td>
-            <td class="ui-table-cell text-right mono" style="color:var(--color-success);font-weight:700;">+${formatNum(m.jumlah_perubahan)}</td>
-            <td class="ui-table-cell text-right mono">${formatNum(m.stok_sesudah)}</td>
-            <td class="ui-table-cell">${escapeHtml(m.pengguna)}</td>
+            <td class="ui-table-cell">
+              <div class="mono font-medium">${formatDateTime(m.waktu_kejadian, getStore(m.toko_id)?.zona_waktu)}</div>
+              <small class="mono" style="color:var(--ink-muted);" title="${escapeHtml(m.batch_id || "-")}">${m.batch_id ? `Batch #${escapeHtml(String(m.batch_id).slice(-6))}` : "-"}</small>
+              <div class="restock-hist-mobile">${escapeHtml(mobileSummary)}</div>
+              ${m.catatan ? `<div style="font-size:0.72rem;color:var(--ink-muted);max-width:220px;white-space:normal;">${escapeHtml(m.catatan)}</div>` : ""}
+            </td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(storeName)}</td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(prodName)}</td>
+            <td class="ui-table-cell text-right mono" style="color:var(--color-success);font-weight:700;white-space:nowrap;">
+              +${formatNum(m.jumlah_perubahan)}
+              <div class="restock-after-mobile mono">Stok: ${formatNum(m.stok_sesudah)}</div>
+            </td>
+            <td class="ui-table-cell text-right mono col-hide-mobile">${formatNum(m.stok_sesudah)}</td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(m.pengguna)}</td>
             <td class="ui-table-cell text-right"><button type="button" class="btn btn-sm btn-outline" data-print-restock="${escapeHtml(m.batch_id || "")}" ${m.batch_id ? "" : "disabled"}>Cetak Nota</button></td>
           </tr>
-        `,
-          )
+        `;
+          })
           .join("")
       : '<tr class="ui-table-row"><td colspan="7" class="ui-table-empty">Tidak ada riwayat stok masuk.</td></tr>';
 
@@ -2533,7 +2368,7 @@
         0,
       );
       restockFootEl.innerHTML = masuk.length
-        ? `<tr class="ui-table-row"><td colspan="3">Total (${masuk.length} entri restock)</td><td class="text-right mono" style="color:var(--color-success);">+${formatNum(totalMasuk)}</td><td colspan="3"></td></tr>`
+        ? `<tr class="ui-table-row"><td>Total (${masuk.length} entri)</td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="text-right mono" style="color:var(--color-success);">+${formatNum(totalMasuk)}</td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td></td></tr>`
         : "";
     }
 
@@ -2555,15 +2390,15 @@
     row.className = "restock-row";
     row.innerHTML = `
       <div class="restock-row-top">
-        <select class="input input-sm restock-prod" required></select>
-        <button type="button" class="btn btn-sm btn-danger-outline restock-del" title="Hapus baris">&times;</button>
+        <select class="input input-sm restock-prod" aria-label="Pilih produk restock" required></select>
+        <button type="button" class="btn btn-sm btn-danger-outline restock-del" aria-label="Hapus baris produk" title="Hapus baris">&times;</button>
       </div>
       <div class="restock-row-bottom">
         <span class="restock-delta-preview"></span>
         <div class="restock-qty-group">
-          <button type="button" class="restock-step-dec" title="Kurangi 1">-</button>
-          <input type="number" class="input input-sm restock-qty mono" min="1" step="1" value="${Math.max(1, Number(presetQty) || 10)}" required />
-          <button type="button" class="restock-step-inc" title="Tambah 1">+</button>
+          <button type="button" class="restock-step-dec" aria-label="Kurangi jumlah 1" title="Kurangi 1">-</button>
+          <input type="number" inputmode="numeric" class="input input-sm restock-qty mono" aria-label="Jumlah restock" min="1" step="1" value="${Math.max(1, Number(presetQty) || 10)}" required />
+          <button type="button" class="restock-step-inc" aria-label="Tambah jumlah 1" title="Tambah 1">+</button>
         </div>
       </div>
     `;
@@ -2696,22 +2531,28 @@
             const coPct = Number(p.diskon_perusahaan_persen) || 0;
             const coNom = Number(p.diskon_perusahaan_nominal) || 0;
             const coDisc = calcDiscPerUnit(p.harga_jual, coPct, coNom);
+            const natStock = getProductNationalStock(p.id);
             const discBadges = [];
             if (coDisc > 0)
               discBadges.push(
                 `<span class="badge badge-emerald">Diskon ${formatRuleAmount(coPct, coNom)}/pcs &rarr; ${formatRp(p.harga_jual - coDisc)}</span>`,
               );
+            const mobileMeta = `${escapeHtml(p.kode)} · ${formatRp(p.harga_jual - coDisc)}/${escapeHtml(p.satuan)} · Stok: <strong>${formatNum(natStock)}</strong>`;
+            const cap = getProductCapAttrAndBadge(p, "dot");
             return `
           <tr>
-            <td class="mono">${escapeHtml(p.kode)}</td>
-            <td><strong>${escapeHtml(p.nama)}</strong></td>
-            <td>${escapeHtml(p.satuan)}</td>
-            <td class="mono"><strong>${formatRp(p.harga_jual)}</strong></td>
-            <td><div class="disc-badge-col">${discBadges.length ? discBadges.join("") : '<span style="color:var(--ink-muted);font-size:0.78rem;">Harga Normal</span>'}</div></td>
-            <td class="mono">${formatNum(getProductNationalStock(p.id))}</td>
+            <td class="mono col-hide-mobile">${escapeHtml(p.kode)}</td>
+            <td>
+              ${cap.dotHtml}<strong>${escapeHtml(p.nama)}</strong>
+              <div class="prod-meta-mobile">${mobileMeta}</div>
+            </td>
+            <td class="col-hide-mobile">${escapeHtml(p.satuan)}</td>
+            <td class="mono col-hide-mobile"><strong>${formatRp(p.harga_jual)}</strong></td>
+            <td class="col-hide-mobile"><div class="disc-badge-col">${discBadges.length ? discBadges.join("") : '<span style="color:var(--ink-muted);font-size:0.78rem;">Harga Normal</span>'}</div></td>
+            <td class="mono col-hide-mobile">${formatNum(natStock)}</td>
             <td><span class="badge ${p.aktif ? "badge-emerald" : "badge-danger"}">${p.aktif ? "Aktif" : "Nonaktif"}</span></td>
             <td>
-              <div class="btn-group-inline">
+              <div class="btn-group-inline user-actions-group">
                 <button type="button" class="btn btn-sm btn-outline" data-edit-prod="${escapeHtml(p.id)}">Edit</button>
                 <button type="button" class="btn btn-sm btn-danger-outline" data-toggle-prod="${escapeHtml(p.id)}">${p.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
               </div>
@@ -2794,6 +2635,74 @@
     preview.innerHTML = parts.join(" &nbsp;&middot;&nbsp; ");
   }
 
+  function renderProductCapPicker(selectedVal = "") {
+    const grid = document.getElementById("prodCapSwatchGrid");
+    const hiddenEl = document.getElementById("prodCapColorInput");
+    const hexInput = document.getElementById("prodCapHexInput");
+    const nativeInput = document.getElementById("prodCapNativeColor");
+    const pc = window.StokkuProductColors;
+    if (!grid || !hiddenEl || !pc) return;
+
+    const parsed = pc.normalizeCapColorInput(selectedVal);
+    const val = parsed.ok ? parsed.value : "";
+    hiddenEl.value = val;
+
+    if (val.startsWith("#")) {
+      if (hexInput && document.activeElement !== hexInput) {
+        hexInput.value = val;
+      }
+      if (nativeInput) nativeInput.value = val;
+    } else {
+      const preset = pc.CAP_COLOR_PRESETS.find((c) => c.key === val);
+      if (hexInput && document.activeElement !== hexInput) {
+        hexInput.value = "";
+      }
+      if (nativeInput && preset) nativeInput.value = preset.capHex;
+    }
+
+    const autoBtn = `
+      <button type="button" class="cap-swatch-btn ${!val ? "is-selected" : ""}" data-cap-choice="" aria-pressed="${!val}">
+        <span class="cap-swatch-chip is-auto" aria-hidden="true"></span>
+        <span>Otomatis</span>
+      </button>
+    `;
+    const presetBtns = pc.CAP_COLOR_PRESETS.map(
+      (c) => `
+      <button type="button" class="cap-swatch-btn ${val === c.key ? "is-selected" : ""}" data-cap-choice="${escapeHtml(c.key)}" aria-pressed="${val === c.key}" title="${escapeHtml(c.sampleProducts || c.label)}">
+        <span class="cap-swatch-chip" style="background:${escapeHtml(c.capHex)};border-color:${escapeHtml(c.capRimHex)};" aria-hidden="true"></span>
+        <span>${escapeHtml(c.label)}</span>
+      </button>
+    `,
+    ).join("");
+    grid.innerHTML = autoBtn + presetBtns;
+
+    grid.querySelectorAll("[data-cap-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        renderProductCapPicker(btn.dataset.capChoice || "");
+        updateProductCapPreview();
+      });
+    });
+  }
+
+  function updateProductCapPreview() {
+    const preview = document.getElementById("prodCapPreviewBadge");
+    const hiddenEl = document.getElementById("prodCapColorInput");
+    const pc = window.StokkuProductColors;
+    if (!preview || !pc) return;
+    const probeProd = {
+      kode: document.getElementById("prodCodeInput")?.value || "",
+      nama: document.getElementById("prodNameInput")?.value || "",
+      warna_tutup: hiddenEl?.value || "",
+    };
+    const theme = pc.resolveCapPresetByProduct(probeProd);
+    if (theme.isDefault) {
+      preview.innerHTML =
+        '<span class="badge badge-neutral">Standar (Belum dipilih)</span>';
+      return;
+    }
+    preview.innerHTML = pc.renderCapBadgeHtml(theme, "pill");
+  }
+
   function openProductModal(prod = null) {
     if (!requireOnline("kelola produk")) return;
     document.getElementById("productFormError").hidden = true;
@@ -2809,6 +2718,9 @@
     document.getElementById("prodPriceInput").value = prod
       ? prod.harga_jual
       : "";
+
+    renderProductCapPicker(prod ? prod.warna_tutup || "" : "");
+    updateProductCapPreview();
 
     const hasCoNom = prod && Number(prod.diskon_perusahaan_nominal) > 0;
     document.getElementById("prodCompanyDiscType").value = hasCoNom
@@ -2826,17 +2738,25 @@
 
   function renderUsersView() {
     document.getElementById("adminUsersBody").innerHTML = state.users
-      .map(
-        (u) => `
+      .map((u) => {
+        const roleUpper = String(u.peran || "").toUpperCase();
+        const roleText = u.peran === "admin" ? "Admin" : "Sales";
+        const metaParts = [u.username, roleText];
+        if (u.email && u.email !== u.username) metaParts.push(u.email);
+        else if (!u.email) metaParts.push("Email belum diatur");
+        return `
       <tr>
-        <td><strong>${escapeHtml(u.nama)}</strong></td>
-        <td class="mono">${escapeHtml(u.username)}</td>
-        <td class="mono">${u.email ? escapeHtml(u.email) : '<span style="color:var(--ink-muted)">Belum diatur</span>'}</td>
-        <td><span class="badge ${u.peran === "admin" ? "badge-emerald" : "badge-neutral"}">${escapeHtml(String(u.peran || "").toUpperCase())}</span></td>
-        <td><span class="badge ${u.aktif ? "badge-emerald" : "badge-danger"}">${u.aktif ? "Aktif" : "Nonaktif"}</span></td>
-        <td><span class="badge ${u.sesi_aktif ? "badge-emerald" : "badge-neutral"}">${u.sesi_aktif ? "Sesi Aktif" : "Dicabut"}</span></td>
         <td>
-          <div class="btn-group-inline">
+          <strong>${escapeHtml(u.nama)}</strong>
+          <div class="user-meta-mobile mono">${escapeHtml(metaParts.join(" · "))}</div>
+        </td>
+        <td class="mono col-hide-mobile">${escapeHtml(u.username)}</td>
+        <td class="mono col-hide-mobile">${u.email ? escapeHtml(u.email) : '<span style="color:var(--ink-muted)">Belum diatur</span>'}</td>
+        <td class="col-hide-mobile"><span class="badge ${u.peran === "admin" ? "badge-emerald" : "badge-neutral"}">${escapeHtml(roleUpper)}</span></td>
+        <td><span class="badge ${u.aktif ? "badge-emerald" : "badge-danger"}">${u.aktif ? "Aktif" : "Nonaktif"}</span></td>
+        <td class="col-hide-mobile"><span class="badge ${u.sesi_aktif ? "badge-emerald" : "badge-neutral"}">${u.sesi_aktif ? "Sesi Aktif" : "Dicabut"}</span></td>
+        <td class="text-right">
+          <div class="btn-group-inline user-actions-group">
             <button type="button" class="btn btn-sm btn-outline" data-edit-user="${escapeHtml(u.id)}">Edit</button>
             <button type="button" class="btn btn-sm btn-outline" data-reset-pw="${escapeHtml(u.id)}">${u.peran === "user" ? "Reset PIN" : "Reset Password"}</button>
             <button type="button" class="btn btn-sm btn-danger-outline" data-toggle-user="${escapeHtml(u.id)}">${u.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
@@ -2844,8 +2764,8 @@
           </div>
         </td>
       </tr>
-    `,
-      )
+    `;
+      })
       .join("");
 
     document
@@ -3173,26 +3093,47 @@
 
     document.getElementById("adminTxBody").innerHTML = txList.length
       ? txList
-          .map(
-            (t) => `
+          .map((t) => {
+            const storeName = getStore(t.toko_id)?.nama || t.toko_nama || "-";
+            const timeStr = formatDateTime(
+              t.waktu_kejadian,
+              getStore(t.toko_id)?.zona_waktu,
+            );
+            const statusClass =
+              t.status === "selesai"
+                ? "badge-emerald"
+                : t.status === "konflik_stok"
+                  ? "badge-danger"
+                  : "badge-amber";
+            return `
           <tr class="ui-table-row">
-            <td class="ui-table-cell font-medium mono">${escapeHtml(t.nomor_nota)}</td>
-            <td class="ui-table-cell mono">${formatDateTime(t.waktu_kejadian, getStore(t.toko_id)?.zona_waktu)}</td>
-            <td class="ui-table-cell">${escapeHtml(getStore(t.toko_id)?.nama || t.toko_nama || "-")}</td>
-            <td class="ui-table-cell">${escapeHtml(t.petugas)}</td>
-            <td class="ui-table-cell">${escapeHtml(t.nama_pembeli || "Umum")}</td>
-            <td class="ui-table-cell"><span class="badge ${t.status === "selesai" ? "badge-emerald" : t.status === "konflik_stok" ? "badge-danger" : "badge-amber"}">${escapeHtml(t.status)}</span></td>
-            <td class="ui-table-cell">${renderDepositStatusCell(t)}</td>
+            <td class="ui-table-cell font-medium mono">
+              ${escapeHtml(t.nomor_nota)}
+              <div class="tx-meta-mobile">
+                <span><strong>${escapeHtml(storeName)}</strong> · ${escapeHtml(timeStr)}</span>
+                <span>Petugas: ${escapeHtml(t.petugas)} · Penyetor: ${escapeHtml(t.nama_pembeli || "Umum")}</span>
+                <div class="manual-meta-badges">
+                  <span class="badge ${statusClass}">${escapeHtml(t.status)}</span>
+                  ${renderDepositStatusCell(t)}
+                </div>
+              </div>
+            </td>
+            <td class="ui-table-cell mono col-hide-mobile">${timeStr}</td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(storeName)}</td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(t.petugas)}</td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(t.nama_pembeli || "Umum")}</td>
+            <td class="ui-table-cell col-hide-mobile"><span class="badge ${statusClass}">${escapeHtml(t.status)}</span></td>
+            <td class="ui-table-cell col-hide-mobile">${renderDepositStatusCell(t)}</td>
             <td class="ui-table-cell text-right mono"><strong>${formatRp(t.total)}</strong>${t.total_diskon > 0 ? `<div style="font-size:0.7rem;color:var(--color-success);font-weight:700;">Hemat ${formatRp(t.total_diskon)}</div>` : ""}</td>
             <td class="ui-table-cell text-right">
-              <div style="display:flex;justify-content:flex-end;gap:0.35rem;flex-wrap:wrap;">
+              <div class="manual-actions-group">
                 <button type="button" class="btn btn-sm ${t.setoran_diterima ? "btn-outline" : "btn-primary"}" data-verify-tx="${escapeHtml(t.id)}" ${t.status === "konflik_stok" ? "disabled" : ""}>${t.setoran_diterima ? "Ubah / Batalkan" : "Verifikasi Terima"}</button>
                 <button type="button" class="btn btn-sm btn-outline" data-reprint-tx="${escapeHtml(t.id)}">Cetak Salinan</button>
               </div>
             </td>
           </tr>
-        `,
-          )
+        `;
+          })
           .join("")
       : '<tr class="ui-table-row"><td colspan="9" class="ui-table-empty">Tidak ada transaksi cocok.</td></tr>';
 
@@ -3200,7 +3141,7 @@
     if (adminTxFooter) {
       const txSum = txList.reduce((s, t) => s + (Number(t.total) || 0), 0);
       adminTxFooter.innerHTML = txList.length
-        ? `<tr class="ui-table-row"><td colspan="7">Total (${txList.length} transaksi setoran)</td><td class="text-right mono">${formatRp(txSum)}</td><td></td></tr>`
+        ? `<tr class="ui-table-row"><td class="ui-table-cell">Total (${txList.length} transaksi setoran)</td><td class="ui-table-cell col-hide-mobile" colspan="6"></td><td class="ui-table-cell text-right mono">${formatRp(txSum)}</td><td class="ui-table-cell"></td></tr>`
         : "";
     }
 
@@ -3245,18 +3186,28 @@
                 discBadges.push(
                   `<span class="badge badge-amber">Bonus ${formatNum(gratisQty)} Gratis</span>`,
                 );
+              const depositStatusHtml = renderDepositStatusCell(m);
               return `
               <tr class="ui-table-row">
-                <td class="ui-table-cell font-medium mono">${escapeHtml(m.nomor_nota)}</td>
-                <td class="ui-table-cell mono">${formatDateTime(m.waktu_kejadian)}</td>
-                <td class="ui-table-cell">${escapeHtml(m.petugas || "-")}</td>
-                <td class="ui-table-cell"><strong>${escapeHtml(m.nama_pembeli)}</strong><div class="mono" style="font-size:0.75rem;color:var(--ink-muted);">${escapeHtml(m.telepon_pembeli)}</div></td>
-                <td class="ui-table-cell" style="max-width:220px;font-size:0.8rem;white-space:normal;">${escapeHtml(m.alamat_pembeli)}${m.catatan ? `<div style="font-size:0.72rem;color:var(--ink-muted);">Catatan: ${escapeHtml(m.catatan)}</div>` : ""}</td>
-                <td class="ui-table-cell">${discBadges.length ? discBadges.join(" ") : '<span style="color:var(--ink-muted);">-</span>'}</td>
-                <td class="ui-table-cell">${renderDepositStatusCell(m)}</td>
+                <td class="ui-table-cell font-medium mono">
+                  <div>${escapeHtml(m.nomor_nota)}</div>
+                  <div class="manual-meta-mobile">
+                    <div><strong>${escapeHtml(m.nama_pembeli)}</strong> · <span class="mono">${escapeHtml(m.telepon_pembeli)}</span></div>
+                    <div>Sales: ${escapeHtml(m.petugas || "-")} · ${formatDateTime(m.waktu_kejadian)}</div>
+                    ${m.alamat_pembeli ? `<div>${escapeHtml(m.alamat_pembeli)}</div>` : ""}
+                    ${m.catatan ? `<div>Catatan: ${escapeHtml(m.catatan)}</div>` : ""}
+                    <div class="manual-meta-badges">${depositStatusHtml}${discBadges.length ? ` ${discBadges.join(" ")}` : ""}</div>
+                  </div>
+                </td>
+                <td class="ui-table-cell mono col-hide-mobile">${formatDateTime(m.waktu_kejadian)}</td>
+                <td class="ui-table-cell col-hide-mobile">${escapeHtml(m.petugas || "-")}</td>
+                <td class="ui-table-cell col-hide-mobile"><strong>${escapeHtml(m.nama_pembeli)}</strong><div class="mono" style="font-size:0.75rem;color:var(--ink-muted);">${escapeHtml(m.telepon_pembeli)}</div></td>
+                <td class="ui-table-cell col-hide-mobile" style="max-width:220px;font-size:0.8rem;white-space:normal;">${escapeHtml(m.alamat_pembeli)}${m.catatan ? `<div style="font-size:0.72rem;color:var(--ink-muted);">Catatan: ${escapeHtml(m.catatan)}</div>` : ""}</td>
+                <td class="ui-table-cell col-hide-mobile">${discBadges.length ? discBadges.join(" ") : '<span style="color:var(--ink-muted);">-</span>'}</td>
+                <td class="ui-table-cell col-hide-mobile">${depositStatusHtml}</td>
                 <td class="ui-table-cell text-right mono"><strong>${formatRp(m.total)}</strong></td>
                 <td class="ui-table-cell text-right">
-                  <div style="display:flex;justify-content:flex-end;gap:0.35rem;flex-wrap:wrap;">
+                  <div class="manual-actions-group">
                     <button type="button" class="btn btn-sm ${m.setoran_diterima ? "btn-outline" : "btn-primary"}" data-verify-manual="${escapeHtml(m.id)}">${m.setoran_diterima ? "Ubah / Batalkan" : "Verifikasi Terima"}</button>
                     <button type="button" class="btn btn-sm btn-outline" data-reprint-manual="${escapeHtml(m.id)}">Cetak Salinan</button>
                   </div>
@@ -3270,7 +3221,7 @@
       if (manualFooter) {
         const manSum = mList.reduce((s, m) => s + (Number(m.total) || 0), 0);
         manualFooter.innerHTML = mList.length
-          ? `<tr class="ui-table-row"><td colspan="7">Total (${mList.length} penjualan petani)</td><td class="text-right mono">${formatRp(manSum)}</td><td></td></tr>`
+          ? `<tr class="ui-table-row"><td>Total (${mList.length} penjualan)</td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="text-right mono">${formatRp(manSum)}</td><td></td></tr>`
           : "";
       }
 
@@ -3752,18 +3703,26 @@
                 ? m.catatan
                 : "";
 
+            const timeStr = formatDateTime(m.waktu_kejadian);
             return `
             <tr class="ui-table-row">
-              <td class="ui-table-cell mono" style="white-space:nowrap;">${formatDateTime(m.waktu_kejadian)}</td>
-              <td class="ui-table-cell"><span class="badge ${badge}">${escapeHtml(jenisLabel)}</span></td>
+              <td class="ui-table-cell mono col-hide-mobile" style="white-space:nowrap;">${timeStr}</td>
+              <td class="ui-table-cell col-hide-mobile"><span class="badge ${badge}">${escapeHtml(jenisLabel)}</span></td>
               <td class="ui-table-cell">
                 <strong>${escapeHtml(storeName)}</strong>
                 <div style="font-size:0.78rem;color:var(--ink-secondary);">${escapeHtml(prodName)}${prodKode ? ` <span class="mono">(${escapeHtml(prodKode)})</span>` : ""}</div>
+                <div class="mut-meta-mobile">
+                  <div class="manual-meta-badges"><span class="badge ${badge}">${escapeHtml(jenisLabel)}</span><span class="mono">${escapeHtml(refLabel)}</span></div>
+                  <span>${timeStr} · ${escapeHtml(m.pengguna || "-")}${cleanNote ? ` · ${escapeHtml(cleanNote)}` : ""}</span>
+                </div>
               </td>
-              <td class="ui-table-cell text-right mono" style="color:var(--ink-muted);">${formatNum(m.stok_sebelum)}</td>
-              <td class="ui-table-cell text-right mono" style="font-weight:800;${deltaStyle}">${sign}</td>
+              <td class="ui-table-cell text-right mono col-hide-mobile" style="color:var(--ink-muted);">${formatNum(m.stok_sebelum)}</td>
+              <td class="ui-table-cell text-right mono" style="font-weight:800;${deltaStyle}">
+                ${sign}
+                <div class="mut-stock-mobile mono">Awal: ${formatNum(m.stok_sebelum)}</div>
+              </td>
               <td class="ui-table-cell text-right mono" style="font-weight:800;">${formatNum(m.stok_sesudah)}</td>
-              <td class="ui-table-cell">
+              <td class="ui-table-cell col-hide-mobile">
                 <div class="mono font-medium" style="font-size:0.75rem;">${escapeHtml(refLabel)}</div>
                 <div style="font-size:0.74rem;color:var(--ink-muted);">${escapeHtml(m.pengguna || "-")}${cleanNote ? ` · ${escapeHtml(cleanNote)}` : ""}</div>
               </td>
@@ -3782,7 +3741,7 @@
             ? `-${formatNum(Math.abs(netDelta))}`
             : "0";
       mutFooterEl.innerHTML = mutList.length
-        ? `<tr class="ui-table-row"><td colspan="4">Saldo Bersih (${mutList.length} mutasi)</td><td class="text-right mono">${netSign} unit</td><td colspan="2"></td></tr>`
+        ? `<tr class="ui-table-row"><td class="ui-table-cell col-hide-mobile" colspan="2"></td><td class="ui-table-cell">Saldo Bersih (${mutList.length} mutasi)</td><td class="ui-table-cell col-hide-mobile"></td><td class="ui-table-cell text-right mono">${netSign} unit</td><td class="ui-table-cell"></td><td class="ui-table-cell col-hide-mobile"></td></tr>`
         : "";
     }
 
@@ -3814,6 +3773,10 @@
   }
 
   function renderSettingsView() {
+    if (settingsFormDirty) {
+      renderSettingsPreview();
+      return;
+    }
     const cfg = state.settings;
     document.getElementById("cfgBusinessName").value = cfg.businessName || "";
     document.getElementById("cfgBusinessAddress").value =
@@ -4132,6 +4095,23 @@
         closeSidebarPopovers();
     });
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        [
+          "receiptModal",
+          "verifyDepositModal",
+          "restockConfirmModal",
+          "adminSaleModal",
+          "userModal",
+          "productModal",
+          "storeModal",
+          "withdrawStockModal",
+          "storeDetailModal",
+        ].forEach((id) => {
+          const m = document.getElementById(id);
+          if (m && !m.hidden) m.hidden = true;
+        });
+        return;
+      }
       if (
         (e.ctrlKey || e.metaKey) &&
         !e.altKey &&
@@ -4187,166 +4167,6 @@
     document
       .getElementById("adminProfileNotifyNavBtn")
       ?.addEventListener("click", openAdminNotifications);
-    document
-      .getElementById("adminNavLockBtn")
-      ?.addEventListener("click", () => {
-        closeSidebarPopovers();
-        lockAdminSessionForReauth(
-          "Layar dikunci manual. Masukkan Password Admin untuk membuka kembali.",
-        );
-      });
-
-    const adminUnlockForm = document.getElementById("adminUnlockForm");
-    if (adminUnlockForm) {
-      adminUnlockForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const pwInput = document.getElementById("adminUnlockPassword");
-        const errEl = document.getElementById("adminUnlockError");
-        const submitBtn = document.getElementById("adminUnlockSubmitBtn");
-        const password = pwInput ? pwInput.value : "";
-        if (errEl) errEl.hidden = true;
-        if (!password) {
-          if (errEl) {
-            errEl.textContent = "Password Admin wajib diisi.";
-            errEl.hidden = false;
-          }
-          return;
-        }
-        if (
-          !currentAdminUser?.username ||
-          currentAdminUser?.peran !== "admin"
-        ) {
-          showAdminLoginGate("Silakan login dengan akun Admin.");
-          return;
-        }
-        const completeUnlock = async () => {
-          saveAdminVerifier(currentAdminUser.username, password);
-          setAdminScreenLocked(false);
-          if (pwInput) pwInput.value = "";
-          const lockModal = document.getElementById("adminLockModal");
-          if (lockModal) lockModal.hidden = true;
-          resetAdminInactivity();
-          if (accessToken && isBrowserOnline()) {
-            connectSse();
-            await syncFromServer();
-          }
-        };
-        const reloginStoredAdmin = async () => {
-          const res = await apiFetch("/api/auth/login", {
-            method: "POST",
-            body: JSON.stringify({
-              username: currentAdminUser.username,
-              password,
-            }),
-          });
-          if (res.user?.peran !== "admin" || !res.user?.aktif) {
-            showAdminLoginGate("403 Forbidden: Akun bukan Admin aktif.");
-            return;
-          }
-          accessToken = res.accessToken;
-          refreshToken = res.refreshToken;
-          currentAdminUser = res.user;
-          saveAdminSession();
-          await completeUnlock();
-          showToast("Sesi Admin dibuka kembali.");
-        };
-
-        if (submitBtn) submitBtn.disabled = true;
-        try {
-          if (isBrowserOnline()) {
-            if (!accessToken) {
-              await reloginStoredAdmin();
-            } else {
-              try {
-                await apiFetch("/api/auth/verify-pin", {
-                  method: "POST",
-                  body: JSON.stringify({ password }),
-                });
-                await completeUnlock();
-              } catch (err) {
-                if (err?.status === 403) {
-                  showAdminLoginGate(err.message || "Sesi Admin dicabut.");
-                } else if (err?.status === 401) {
-                  const msg = String(err.message || "");
-                  if (/token|kedaluwarsa|otentikasi|dicabut/i.test(msg)) {
-                    await reloginStoredAdmin();
-                  } else if (errEl) {
-                    errEl.textContent = err.message || "Password Admin salah.";
-                    errEl.hidden = false;
-                  }
-                } else {
-                  const v = verifyAdminVerifier(
-                    currentAdminUser.username,
-                    password,
-                  );
-                  if (v.hasVerifier && v.valid) {
-                    await completeUnlock();
-                    showToast(
-                      "Mode offline: layar dibuka menggunakan verifikasi lokal.",
-                      "warning",
-                    );
-                  } else if (errEl) {
-                    errEl.textContent =
-                      err?.message || "Gagal memverifikasi Password Admin.";
-                    errEl.hidden = false;
-                  }
-                }
-              }
-            }
-          } else {
-            const v = verifyAdminVerifier(currentAdminUser.username, password);
-            if (!v.hasVerifier) {
-              if (errEl) {
-                errEl.textContent =
-                  "Sedang offline dan belum ada verifikasi lokal. Hubungkan internet untuk membuka sesi.";
-                errEl.hidden = false;
-              }
-            } else if (!v.valid) {
-              if (errEl) {
-                errEl.textContent = "Password Admin salah.";
-                errEl.hidden = false;
-              }
-            } else {
-              await completeUnlock();
-              showToast(
-                "Mode offline: layar dibuka menggunakan verifikasi lokal.",
-                "warning",
-              );
-            }
-          }
-        } catch (err) {
-          if (err?.status === 403) {
-            showAdminLoginGate(err.message || "Sesi Admin dicabut.");
-          } else if (errEl) {
-            errEl.textContent = err?.message || "Password Admin salah.";
-            errEl.hidden = false;
-          }
-        } finally {
-          if (submitBtn) submitBtn.disabled = false;
-        }
-      });
-    }
-    const adminLockSwitchBtn = document.getElementById("adminLockSwitchBtn");
-    if (adminLockSwitchBtn) {
-      adminLockSwitchBtn.addEventListener("click", logoutAdmin);
-    }
-
-    if (typeof document.addEventListener === "function") {
-      ["click", "keydown", "input", "touchstart"].forEach((ev) => {
-        document.addEventListener(ev, resetAdminInactivity, { passive: true });
-      });
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) checkAdminResumeLock();
-      });
-    }
-    if (
-      typeof window !== "undefined" &&
-      typeof window.addEventListener === "function"
-    ) {
-      ["focus", "pageshow"].forEach((ev) => {
-        window.addEventListener(ev, checkAdminResumeLock);
-      });
-    }
 
     window.addEventListener("resize", () => {
       applySidebarCollapsedState();
@@ -4360,9 +4180,13 @@
           refreshToken &&
           (!accessToken || (exp > 0 && Date.now() >= exp - 60000))
         ) {
-          await refreshAdminSession();
+          const ok = await refreshAdminSession();
+          if (!ok && !currentAdminUser) return;
+        } else if (!accessToken && !refreshToken) {
+          showAdminLoginGate("Sesi Admin berakhir. Silakan masuk kembali.");
+          return;
         }
-        if (accessToken && !isAdminScreenLocked()) {
+        if (accessToken) {
           connectSse();
           await syncFromServer();
         }
@@ -4862,6 +4686,37 @@
       .getElementById("openAddProductBtn")
       .addEventListener("click", () => openProductModal(null));
 
+    ["prodCodeInput", "prodNameInput"].forEach((id) => {
+      document
+        .getElementById(id)
+        ?.addEventListener("input", updateProductCapPreview);
+    });
+    document
+      .getElementById("prodCapNativeColor")
+      ?.addEventListener("input", (e) => {
+        const hex = window.StokkuProductColors?.normalizeHexColor(
+          e.target.value,
+        );
+        if (hex) {
+          renderProductCapPicker(hex);
+          updateProductCapPreview();
+        }
+      });
+    document
+      .getElementById("prodCapHexInput")
+      ?.addEventListener("input", (e) => {
+        const hex = window.StokkuProductColors?.normalizeHexColor(
+          e.target.value,
+        );
+        if (hex) {
+          renderProductCapPicker(hex);
+          updateProductCapPreview();
+        } else if (!e.target.value.trim()) {
+          renderProductCapPicker("");
+          updateProductCapPreview();
+        }
+      });
+
     ["prodPriceInput", "prodCompanyDiscType", "prodCompanyDiscValue"].forEach(
       (id) => {
         document
@@ -4883,6 +4738,10 @@
         const coVal = Number(
           document.getElementById("prodCompanyDiscValue").value || 0,
         );
+        const capRaw =
+          document.getElementById("prodCapHexInput")?.value.trim() ||
+          document.getElementById("prodCapColorInput")?.value.trim() ||
+          "";
         const payload = {
           kode: document
             .getElementById("prodCodeInput")
@@ -4891,6 +4750,7 @@
           satuan: document.getElementById("prodUnitInput").value.trim(),
           nama: document.getElementById("prodNameInput").value.trim(),
           harga_jual: Number(document.getElementById("prodPriceInput").value),
+          warna_tutup: capRaw,
           diskon_perusahaan_persen: coType === "percent" ? coVal : 0,
           diskon_perusahaan_nominal: coType === "nominal" ? coVal : 0,
           grosir_min_qty: 0,
@@ -5354,12 +5214,14 @@
       "cfgFooterLine1",
       "cfgFooterLine2",
     ].forEach((id) => {
-      document
-        .getElementById(id)
-        .addEventListener("input", renderSettingsPreview);
-      document
-        .getElementById(id)
-        .addEventListener("change", renderSettingsPreview);
+      document.getElementById(id).addEventListener("input", () => {
+        settingsFormDirty = true;
+        renderSettingsPreview();
+      });
+      document.getElementById(id).addEventListener("change", () => {
+        settingsFormDirty = true;
+        renderSettingsPreview();
+      });
     });
     document
       .getElementById("settingsForm")
@@ -5390,6 +5252,7 @@
                 .value.trim(),
             }),
           });
+          settingsFormDirty = false;
           showToast(
             "Pengaturan profil usaha & header nota global disimpan di server.",
           );
@@ -5508,6 +5371,8 @@
     document
       .getElementById("printCopyBtn")
       .addEventListener("click", async () => {
+        if (isPrintBusy) return;
+        const printBtn = document.getElementById("printCopyBtn");
         const label =
           activeReceiptTarget.kind === "restock"
             ? activeReceiptTarget.isCopy
@@ -5516,6 +5381,8 @@
             : `Nota SALINAN (${state.paperWidth}mm)`;
         const text =
           document.getElementById("modalReceiptPre").textContent || "";
+        isPrintBusy = true;
+        if (printBtn) printBtn.disabled = true;
         try {
           if (window.StokkuThermalPrinter) {
             await window.StokkuThermalPrinter.printReceipt(text, {
@@ -5529,6 +5396,9 @@
           showToast(`${label} dikirim ke printer RPP02N.`);
         } catch (err) {
           showToast(err.message || "Gagal mencetak nota.", "error");
+        } finally {
+          isPrintBusy = false;
+          if (printBtn) printBtn.disabled = false;
         }
       });
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -5593,27 +5463,11 @@
       accessToken = saved.accessToken || null;
       refreshToken = saved.refreshToken || null;
       currentAdminUser = saved.user;
-      const lockedOnBoot = isAdminScreenLocked();
-
-      const enterShellRespectingLock = (reasonMsg = "") => {
-        showAdminDashboardShell();
-        renderAll();
-        if (lockedOnBoot || !accessToken) {
-          lockAdminSessionForReauth(
-            reasonMsg ||
-              (lockedOnBoot
-                ? "Layar Admin masih terkunci."
-                : "Sesi token berakhir."),
-            { clearTokens: !accessToken },
-          );
-        }
-      };
+      loadAdminFallbackState();
 
       const tryRefreshBootSession = async () => {
         if (!refreshToken) {
-          accessToken = null;
-          saveAdminSession();
-          enterShellRespectingLock("Sesi token berakhir.");
+          showAdminLoginGate("Sesi Admin berakhir. Silakan masuk kembali.");
           return;
         }
         try {
@@ -5627,13 +5481,8 @@
             currentAdminUser = ref.user;
             saveAdminSession();
             showAdminDashboardShell();
-            if (lockedOnBoot) {
-              renderAll();
-              lockAdminSessionForReauth("Layar Admin masih terkunci.");
-            } else {
-              connectSse();
-              await syncFromServer();
-            }
+            connectSse();
+            await syncFromServer();
           } else {
             showAdminLoginGate("Akses ditolak: akun bukan Admin aktif.");
           }
@@ -5643,18 +5492,19 @@
               refErr.message || "Sesi Admin dicabut: akun dinonaktifkan.",
             );
           } else if (refErr?.status === 401) {
-            accessToken = null;
-            refreshToken = null;
-            saveAdminSession();
-            enterShellRespectingLock("Sesi token berakhir.");
+            showAdminLoginGate("Sesi Admin berakhir. Silakan masuk kembali.");
           } else {
-            enterShellRespectingLock();
+            showAdminDashboardShell();
+            renderAll();
           }
         }
       };
 
-      if (!isBrowserOnline()) {
-        enterShellRespectingLock();
+      if (!accessToken && !refreshToken) {
+        showAdminLoginGate("Sesi Admin berakhir. Silakan masuk kembali.");
+      } else if (!isBrowserOnline()) {
+        showAdminDashboardShell();
+        renderAll();
       } else if (accessToken) {
         try {
           const me = await apiFetch("/api/auth/me");
@@ -5664,13 +5514,8 @@
             currentAdminUser = me.user;
             saveAdminSession();
             showAdminDashboardShell();
-            if (lockedOnBoot) {
-              renderAll();
-              lockAdminSessionForReauth("Layar Admin masih terkunci.");
-            } else {
-              connectSse();
-              await syncFromServer();
-            }
+            connectSse();
+            await syncFromServer();
           }
         } catch (err) {
           if (err?.status === 403) {
@@ -5678,27 +5523,25 @@
               err.message || "Akses ditolak: akun Admin dinonaktifkan.",
             );
           } else if (err?.status === 401) {
+            if (!currentAdminUser) return;
             await tryRefreshBootSession();
           } else {
-            enterShellRespectingLock();
+            showAdminDashboardShell();
+            renderAll();
           }
         }
-      } else if (refreshToken) {
-        await tryRefreshBootSession();
       } else {
-        enterShellRespectingLock("Sesi token berakhir.");
+        await tryRefreshBootSession();
       }
     } else {
       showAdminLoginGate("");
     }
-    // Real-time token keep-alive & polling fallback every 30 seconds
+    // Real-time token keep-alive & polling fallback every 30 seconds (no auto-lock)
     setInterval(async () => {
-      if (
-        !isBrowserOnline() ||
-        currentAdminUser?.peran !== "admin" ||
-        isAdminScreenLocked() ||
-        !accessToken
-      ) {
+      if (currentAdminUser?.peran !== "admin") {
+        return;
+      }
+      if (!isBrowserOnline()) {
         return;
       }
       const exp = getTokenExpMs(accessToken);
@@ -5708,7 +5551,7 @@
       ) {
         await refreshAdminSession();
       }
-      if (!sseSource || sseSource.readyState === 2) {
+      if (accessToken && (!sseSource || sseSource.readyState === 2)) {
         connectSse();
         syncFromServer();
       }

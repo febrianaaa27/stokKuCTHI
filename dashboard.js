@@ -9,13 +9,12 @@
   const SALES_SESSION_KEY = "stokku_sales_session_v1";
   const CART_DRAFT_KEY = "stokku_user_cart_draft_v1";
   const PRINTER_PREF_KEY = "stokku_device_printer_v1";
-  const SCREEN_LOCK_KEY = "stokku_screen_locked_v1";
-  const PIN_VERIFIER_KEY = "stokku_offline_pin_verifier_v1";
-  const INACTIVITY_LOCK_MS = 10 * 60 * 1000;
   const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
   try {
     localStorage.removeItem("stokku_user_offline_queue_v1");
+    sessionStorage.removeItem("stokku_screen_locked_v1");
+    sessionStorage.removeItem("stokku_offline_pin_verifier_v1");
   } catch (_) {}
 
   const isBrowserOnline = () =>
@@ -59,12 +58,10 @@
   let accessToken = null;
   let refreshToken = null;
   let refreshPromise = null;
+  let syncEpoch = 0;
   let sseSource = null;
+  let isPrintBusy = false;
   let txStartedAt = null;
-  let inactivityTimer = null;
-  let lastActivityAt = Date.now();
-  let resetInactivityTimerFn = () => {};
-  let lockNowFn = () => {};
   let printerCheckPending = Boolean(
     printerPref.pairedDevice &&
     (printerPref.pairedDevice.transport === "web_bluetooth" ||
@@ -74,15 +71,15 @@
   function saveSalesSession() {
     try {
       if (currentStaffUser) {
-        sessionStorage.setItem(
-          SALES_SESSION_KEY,
-          JSON.stringify({
-            accessToken,
-            refreshToken,
-            user: currentStaffUser,
-          }),
-        );
+        const serialized = JSON.stringify({
+          accessToken,
+          refreshToken,
+          user: currentStaffUser,
+        });
+        localStorage.setItem(SALES_SESSION_KEY, serialized);
+        sessionStorage.removeItem(SALES_SESSION_KEY);
       } else {
+        localStorage.removeItem(SALES_SESSION_KEY);
         sessionStorage.removeItem(SALES_SESSION_KEY);
       }
     } catch (_) {}
@@ -90,53 +87,17 @@
 
   function loadSalesSession() {
     try {
-      const raw = sessionStorage.getItem(SALES_SESSION_KEY);
+      const raw =
+        localStorage.getItem(SALES_SESSION_KEY) ||
+        sessionStorage.getItem(SALES_SESSION_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch (_) {
       return null;
     }
   }
 
-  async function hashOfflinePin(userId, pin) {
-    const raw = `stokku-lock:${userId || ""}:${String(pin || "")}`;
-    if (window.crypto?.subtle && typeof TextEncoder === "function") {
-      try {
-        const buf = await window.crypto.subtle.digest(
-          "SHA-256",
-          new TextEncoder().encode(raw),
-        );
-        return Array.from(new Uint8Array(buf))
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-      } catch (_) {}
-    }
-    let h1 = 0x811c9dc5;
-    for (let i = 0; i < raw.length; i++) {
-      h1 ^= raw.charCodeAt(i);
-      h1 = Math.imul(h1, 0x01000193);
-    }
-    return `fvn1:${(h1 >>> 0).toString(16)}`;
-  }
-
-  async function saveOfflinePinVerifier(userId, pin) {
-    try {
-      const digest = await hashOfflinePin(userId, pin);
-      sessionStorage.setItem(PIN_VERIFIER_KEY, digest);
-    } catch (_) {}
-  }
-
-  function persistLockState(locked) {
-    try {
-      if (locked) sessionStorage.setItem(SCREEN_LOCK_KEY, "1");
-      else sessionStorage.removeItem(SCREEN_LOCK_KEY);
-    } catch (_) {}
-  }
-
   function showSalesAuthGate(message = "") {
-    if (inactivityTimer) {
-      clearTimeout(inactivityTimer);
-      inactivityTimer = null;
-    }
+    syncEpoch += 1;
     if (sseSource) {
       sseSource.close();
       sseSource = null;
@@ -146,23 +107,43 @@
     refreshPromise = null;
     currentStaffUser = null;
     lastNotifiedLowStockSig = "";
+    cart = [];
+    cartDraftStoreId = "";
+    manualCart = [];
+    txStartedAt = null;
+    activeWorkStoreId = "";
+    activeView = "home";
+    homeShowAllProducts = false;
+    state.stores = [];
+    state.products = [];
+    state.stocks = {};
+    state.regions = [];
     state.transactions = [];
     state.manualSales = [];
     state.mutations = [];
     state.storeMonthlyProductSales = null;
     state.storeAllTimeProductSales = null;
     saveSalesSession();
-    persistLockState(false);
     try {
-      sessionStorage.removeItem(PIN_VERIFIER_KEY);
       localStorage.removeItem(CACHE_KEY);
+      localStorage.removeItem(CART_DRAFT_KEY);
     } catch (_) {}
     [
-      "saleConfirmModal",
-      "receiptModal",
-      "screenLockModal",
-      "stockOutModal",
+      "salesBuyerInput",
+      "manualBuyerName",
+      "manualBuyerAddress",
+      "manualBuyerPhone",
+      "manualSaleNote",
     ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    const chartMount = document.getElementById("salesStoresChartMount");
+    if (chartMount?.dataset) {
+      delete chartMount.dataset.focusedStoreId;
+      delete chartMount.dataset.lastSelectedProp;
+    }
+    ["saleConfirmModal", "receiptModal", "stockOutModal"].forEach((id) => {
       const m = document.getElementById(id);
       if (m) m.hidden = true;
     });
@@ -179,38 +160,6 @@
     document.getElementById("salesAuthGate").hidden = true;
     document.getElementById("salesShell").hidden = false;
     document.getElementById("salesLoginError").hidden = true;
-    let wasLocked = false;
-    try {
-      wasLocked = sessionStorage.getItem(SCREEN_LOCK_KEY) === "1";
-    } catch (_) {}
-    if (wasLocked) {
-      lockNowFn();
-    } else {
-      resetInactivityTimerFn();
-    }
-  }
-
-  function lockSessionForPinReauth(reasonMsg = "") {
-    if (!currentStaffUser) {
-      showSalesAuthGate(reasonMsg);
-      return;
-    }
-    if (sseSource) {
-      sseSource.close();
-      sseSource = null;
-    }
-    accessToken = null;
-    refreshToken = null;
-    refreshPromise = null;
-    saveSalesSession();
-    persistLockState(true);
-    document.getElementById("salesAuthGate").hidden = true;
-    document.getElementById("salesShell").hidden = false;
-    document.getElementById("salesLoginError").hidden = true;
-    lockNowFn(
-      reasonMsg ||
-        "Sesi berakhir sementara. Masukkan PIN Anda untuk melanjutkan tanpa login ulang.",
-    );
   }
 
   function loadCache() {
@@ -372,15 +321,9 @@
               "Akun dinonaktifkan atau dicabut oleh Admin. Silakan masuk kembali.",
           );
         } else if (err?.status === 401) {
-          if (currentStaffUser?.username) {
-            lockSessionForPinReauth(
-              "Sesi berakhir sementara. Masukkan PIN Anda untuk melanjutkan tanpa login ulang.",
-            );
-          } else {
-            showSalesAuthGate(
-              "Sesi Sales berakhir atau dicabut. Silakan masuk kembali dengan username sales.",
-            );
-          }
+          showSalesAuthGate(
+            "Sesi Sales berakhir atau dicabut. Silakan masuk kembali dengan username dan PIN sales.",
+          );
         }
         return false;
       } finally {
@@ -486,7 +429,6 @@
       refreshToken = res.refreshToken;
       currentStaffUser = res.user;
       saveSalesSession();
-      await saveOfflinePinVerifier(res.user.id, cleanPin);
       const pinInp = document.getElementById("salesPinInput");
       if (pinInp) pinInp.value = "";
       setSalesLoginErrorState("");
@@ -517,8 +459,17 @@
 
   async function syncFromServer() {
     if (!isBrowserOnline() || !accessToken) return;
+    const myEpoch = ++syncEpoch;
+    const expectedUserId = currentStaffUser?.id || null;
     try {
       const snap = await apiFetch("/api/bootstrap");
+      if (
+        myEpoch !== syncEpoch ||
+        !currentStaffUser ||
+        (expectedUserId && snap.user?.id && snap.user.id !== expectedUserId)
+      ) {
+        return;
+      }
       currentStaffUser = snap.user;
       state.settings = snap.settings || state.settings;
       state.regions = snap.regions || [];
@@ -542,7 +493,7 @@
         } else {
           const preferred =
             state.stores.find((s) => s.tipe === "toko") || state.stores[0];
-          activeWorkStoreId = preferred ? preferred.id : "";
+          switchWorkStore(preferred ? preferred.id : "");
         }
       }
       saveCache();
@@ -553,10 +504,8 @@
         if (currentStaffUser) currentStaffUser.aktif = false;
         showToast(err.message, "error");
         renderAll();
-      } else if (err.status === 401 && currentStaffUser?.username) {
-        lockSessionForPinReauth(
-          "Sesi memerlukan verifikasi PIN. Masukkan PIN Anda untuk melanjutkan.",
-        );
+      } else if (err.status === 401 && currentStaffUser) {
+        showSalesAuthGate("Sesi Sales berakhir. Silakan masuk kembali.");
       }
     }
   }
@@ -709,6 +658,24 @@
     return /nonaktif/i.test(name) ? name : `${name} (Nonaktif)`;
   };
   const getProduct = (id) => state.products.find((p) => p.id === id);
+
+  function getProductCapAttrAndBadge(prod, variant = "pill") {
+    const pc = window.StokkuProductColors;
+    if (!pc || !prod) {
+      return { cls: "", styleAttr: "", pillHtml: "", dotHtml: "" };
+    }
+    const theme = pc.resolveCapPresetByProduct(prod);
+    if (!theme || theme.isDefault) {
+      return { cls: "", styleAttr: "", pillHtml: "", dotHtml: "" };
+    }
+    const vars = pc.buildCapCssVars(theme);
+    return {
+      cls: "has-cap-theme",
+      styleAttr: vars ? ` style="${escapeHtml(vars)}"` : "",
+      pillHtml: pc.renderCapBadgeHtml(theme, variant),
+      dotHtml: pc.renderCapBadgeHtml(theme, "dot"),
+    };
+  }
   const getRegionName = (id) =>
     state.regions.find((r) => r.id === id)?.nama || "-";
   const getStock = (storeId, productId) =>
@@ -947,8 +914,6 @@
 
   function maybeNotifyLowStock() {
     if (!currentStaffUser) return;
-    const lockModal = document.getElementById("screenLockModal");
-    if (lockModal && !lockModal.hidden) return;
     const { lowStockItems } = getSalesAlertSummary();
     if (!lowStockItems.length) {
       lastNotifiedLowStockSig = "";
@@ -1007,17 +972,20 @@
   }
 
   function toggleSidebarShell() {
+    const trig = document.getElementById("sidebarTriggerBtn");
     if (window.innerWidth <= 860) {
       applySidebarCollapsedState();
       const sb = document.getElementById("sidebar");
       const open = !sb.classList.contains("is-open");
       sb.classList.toggle("is-open", open);
       document.getElementById("sidebarBackdrop").hidden = !open;
+      if (trig) trig.setAttribute("aria-expanded", String(open));
       return;
     }
     const shell = document.getElementById("salesShell");
     const nextCollapsed = shell.dataset.sidebarState !== "collapsed";
     shell.dataset.sidebarState = nextCollapsed ? "collapsed" : "expanded";
+    if (trig) trig.setAttribute("aria-expanded", String(!nextCollapsed));
     try {
       localStorage.setItem(SIDEBAR_COLLAPSE_KEY, nextCollapsed ? "1" : "0");
     } catch (_) {}
@@ -1027,6 +995,10 @@
   function closeMobileSidebar() {
     document.getElementById("sidebar").classList.remove("is-open");
     document.getElementById("sidebarBackdrop").hidden = true;
+    const trig = document.getElementById("sidebarTriggerBtn");
+    if (trig && window.innerWidth <= 860) {
+      trig.setAttribute("aria-expanded", "false");
+    }
     closeSidebarPopovers();
   }
 
@@ -1070,10 +1042,10 @@
     if (stores.some((s) => s.id === activeWorkStoreId)) {
       workSel.value = activeWorkStoreId;
     } else if (stores[0]) {
-      activeWorkStoreId = stores[0].id;
+      switchWorkStore(stores[0].id);
       workSel.value = activeWorkStoreId;
     } else {
-      activeWorkStoreId = "";
+      switchWorkStore("");
       workSel.value = "";
     }
 
@@ -1090,7 +1062,7 @@
         ? stores
             .map(
               (s) => `
-            <button type="button" class="popover-item ${s.id === activeWorkStoreId ? "is-selected" : ""}" data-select-team-store="${s.id}" role="menuitem">
+            <button type="button" class="popover-item ${s.id === activeWorkStoreId ? "is-selected" : ""}" data-select-team-store="${escapeHtml(s.id)}" role="menuitem">
               <span>${escapeHtml(s.nama)}</span>
               <span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">${s.id === activeWorkStoreId ? "Aktif" : escapeHtml(s.zona_waktu || "")}</span>
             </button>
@@ -1192,12 +1164,6 @@
               badge: salesAlerts.total > 0 ? salesAlerts.total : "",
               badgeAlert: salesAlerts.total > 0,
               onSelect: openSalesNotifications,
-            },
-            {
-              id: "topbarProfileLockBtn",
-              icon: "lock",
-              label: "Kunci Layar",
-              onSelect: () => lockNowFn?.(""),
             },
           ],
           [
@@ -1403,10 +1369,11 @@
             p.diskon_perusahaan_nominal,
           );
           const netPrice = p.harga_jual - coDisc;
+          const cap = getProductCapAttrAndBadge(p, "dot");
           return `
           <tr class="ui-table-row">
             <td class="ui-table-cell mono col-hide-mobile">${escapeHtml(p.kode)}</td>
-            <td class="ui-table-cell"><strong>${escapeHtml(p.nama)}</strong><div class="prod-code-mobile">${escapeHtml(p.kode)}</div></td>
+            <td class="ui-table-cell">${cap.dotHtml}<strong>${escapeHtml(p.nama)}</strong><div class="prod-code-mobile">${escapeHtml(p.kode)}</div></td>
             <td class="ui-table-cell mono text-right price-net-nowrap">${coDisc > 0 ? `<del class="price-old-mobile-stack" style="color:var(--ink-muted);margin-right:0.25rem;font-size:0.74rem;">${formatRp(p.harga_jual)}</del><strong>${formatRp(netPrice)}</strong>` : formatRp(netPrice)}</td>
             <td class="ui-table-cell text-right" style="white-space:nowrap;">
               <span class="mono${qty === 0 ? " stock-zero-num-mobile-hide" : ""}" style="font-weight:800;">${formatNum(qty)}</span>
@@ -1561,6 +1528,7 @@
               coDisc > 0
                 ? `<div class="sales-prod-badges"><span class="disc-pill is-company">Diskon ${formatRuleAmount(coPct, coNom)}/pcs</span></div>`
                 : "";
+            const cap = getProductCapAttrAndBadge(p, "pill");
             const inCartQty = cart.find((c) => c.produk_id === p.id)?.qty || 0;
             const footHtml =
               stok === 0
@@ -1569,7 +1537,7 @@
                   ? `<span class="prod-picked-badge">Terpilih: ${formatNum(inCartQty)}</span><span class="prod-click-hint">+1 klik lagi</span>`
                   : `<span class="prod-click-hint">Klik kotak untuk +1</span>`;
             return `
-            <button type="button" class="sales-prod-card ${stok === 0 ? "is-empty" : ""}${inCartQty > 0 ? " is-in-cart" : ""}" data-add-cart="${p.id}" ${stok === 0 ? "disabled" : ""} aria-label="Tambahkan ${escapeHtml(p.nama)} ke daftar stok terjual">
+            <button type="button" class="sales-prod-card ${cap.cls}${stok === 0 ? " is-empty" : ""}${inCartQty > 0 ? " is-in-cart" : ""}" data-add-cart="${p.id}"${cap.styleAttr} ${stok === 0 ? "disabled" : ""} aria-label="Tambahkan ${escapeHtml(p.nama)} ke daftar stok terjual">
               <strong>${escapeHtml(p.nama)}</strong>
               <div class="sales-prod-meta"><span class="mono">${escapeHtml(p.kode)}</span><span>Stok Toko: <b>${formatNum(stok)}</b></span></div>
               ${priceHtml}
@@ -1897,10 +1865,11 @@
         </div>
       `;
 
+        const cartCap = getProductCapAttrAndBadge(p, "dot");
         return `
         <div class="cart-item ${over ? "is-over" : ""}" data-cart-idx="${idx}">
           <div class="cart-item-top">
-            <div><strong style="font-size:0.86rem;">${escapeHtml(p.nama)}</strong><div style="font-size:0.75rem;color:var(--ink-muted);" data-cart-price-meta="${idx}">${renderCartPriceMetaHtml(p, pricing, avail)}</div></div>
+            <div><strong style="font-size:0.86rem;">${cartCap.dotHtml}${escapeHtml(p.nama)}</strong><div style="font-size:0.75rem;color:var(--ink-muted);" data-cart-price-meta="${idx}">${renderCartPriceMetaHtml(p, pricing, avail)}</div></div>
             <button type="button" class="btn btn-sm btn-danger-outline" data-remove-cart="${idx}" style="min-height:30px;padding:0 0.5rem;">&times;</button>
           </div>
           ${discBadgeHtml}
@@ -2169,12 +2138,13 @@
               coDisc > 0
                 ? `<div class="sales-prod-badges"><span class="disc-pill is-company">Diskon ${formatRuleAmount(coPct, coNom)}/pcs</span></div>`
                 : "";
+            const cap = getProductCapAttrAndBadge(p, "pill");
             const footHtml =
               pQty + fQty > 0
                 ? `<span class="prod-picked-badge">Dipilih: ${formatNum(pQty)}${fQty > 0 ? ` + ${formatNum(fQty)} Gratis` : ""}</span><span class="prod-click-hint">+1 klik lagi</span>`
                 : `<span class="prod-click-hint">Tersedia · Klik +1</span>`;
             return `
-            <button type="button" class="sales-prod-card ${pQty + fQty > 0 ? "is-in-cart" : ""}" data-add-manual-cart="${p.id}" aria-label="Tambah ${escapeHtml(p.nama)} ke nota petani">
+            <button type="button" class="sales-prod-card ${cap.cls}${pQty + fQty > 0 ? " is-in-cart" : ""}" data-add-manual-cart="${p.id}"${cap.styleAttr} aria-label="Tambah ${escapeHtml(p.nama)} ke nota petani">
               <strong>${escapeHtml(p.nama)}</strong>
               <div class="sales-prod-meta"><span class="mono">${escapeHtml(p.kode)}</span><span style="color:var(--color-info);font-weight:700;">Non-Stok · Tersedia</span></div>
               ${priceHtml}
@@ -2230,11 +2200,12 @@
             ? `<del style="color:var(--ink-muted);margin-right:0.25rem;">${formatRp(pricing.harga_normal)}</del><strong style="color:var(--color-success);">${formatRp(pricing.harga_satuan)}</strong>`
             : formatRp(pricing.harga_satuan);
 
+        const manualCap = getProductCapAttrAndBadge(p, "dot");
         return `
         <div class="cart-item" data-manual-idx="${idx}" ${pricing.is_gratis ? 'style="background:#DCFCE7;border-color:#86EFAC;"' : ""}>
           <div class="cart-item-top">
             <div>
-              <strong style="font-size:0.86rem;">${escapeHtml(p.nama)}</strong>
+              <strong style="font-size:0.86rem;">${manualCap.dotHtml}${escapeHtml(p.nama)}</strong>
               <div style="font-size:0.75rem;color:var(--ink-muted);">${priceText} / ${escapeHtml(p.satuan)}</div>
             </div>
             <div style="display:flex;gap:0.3rem;align-items:center;">
@@ -2394,7 +2365,10 @@
     regFilter.innerHTML =
       '<option value="all">Semua Wilayah</option>' +
       availableRegions
-        .map((r) => `<option value="${r.id}">${escapeHtml(r.nama)}</option>`)
+        .map(
+          (r) =>
+            `<option value="${escapeHtml(r.id)}">${escapeHtml(r.nama)}</option>`,
+        )
         .join("");
     regFilter.value = [...regFilter.options].some((o) => o.value === prevR)
       ? prevR
@@ -2423,8 +2397,9 @@
       if (storesChartMount) storesChartMount.innerHTML = "";
       return;
     }
-    if (!list.some((s) => s.id === activeWorkStoreId))
-      activeWorkStoreId = list[0].id;
+    if (!list.some((s) => s.id === activeWorkStoreId)) {
+      switchWorkStore(list[0].id);
+    }
 
     if (storesChartMount && window.StokkuChart) {
       window.StokkuChart.renderStoreSalesAnalytics(storesChartMount, {
@@ -2487,10 +2462,20 @@
       <div id="activeStoreChartMount"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.65rem;flex-wrap:wrap;">
         <span style="font-size:0.8rem;color:var(--ink-muted);">Tidak ada tombol edit stok langsung</span>
-        <input type="search" id="detailProdFilter" class="input input-sm" placeholder="Cari produk atau kode..." />
+        <input type="search" id="detailProdFilter" class="input input-sm" aria-label="Cari produk di toko aktif" placeholder="Cari produk atau kode..." />
       </div>
       <div class="table-wrap ui-table-container"><table class="data-table ui-table"><thead class="ui-table-header"><tr class="ui-table-row"><th class="ui-table-head col-hide-mobile">Kode</th><th class="ui-table-head">Nama Produk</th><th class="ui-table-head text-right">Terjual (1 Bln)</th><th class="ui-table-head text-right">Harga Setoran</th><th class="ui-table-head text-right">Sisa Stok</th></tr></thead><tbody id="detailProdBody" class="ui-table-body"></tbody></table></div>
     `;
+    const activeProdFilterPrev =
+      document.activeElement?.id === "detailProdFilter";
+    const prevProdFilterVal = detailEl.dataset.prodFilterVal || "";
+    const detailProdFilterEl = document.getElementById("detailProdFilter");
+    if (detailProdFilterEl && prevProdFilterVal) {
+      detailProdFilterEl.value = prevProdFilterVal;
+      if (activeProdFilterPrev) {
+        detailProdFilterEl.focus();
+      }
+    }
     const activeStoreChartMount = document.getElementById(
       "activeStoreChartMount",
     );
@@ -2516,7 +2501,7 @@
           onClick: () => {
             document.getElementById("storeSearchInput").value = "";
             regFilter.value = "all";
-            window.StokkuSelect?.refresh(regFilter);
+            window.StokKuSelect?.enhanceSelect?.(regFilter);
             renderStoresView();
           },
         },
@@ -2526,7 +2511,7 @@
           label: regionName,
           onClick: () => {
             regFilter.value = store.wilayah_id;
-            window.StokkuSelect?.refresh(regFilter);
+            window.StokKuSelect?.enhanceSelect?.(regFilter);
             renderStoresView();
           },
         });
@@ -2558,10 +2543,13 @@
         })
         .join("");
     };
-    fillProds("");
+    fillProds(prevProdFilterVal);
     document
       .getElementById("detailProdFilter")
-      .addEventListener("input", (e) => fillProds(e.target.value));
+      .addEventListener("input", (e) => {
+        detailEl.dataset.prodFilterVal = e.target.value;
+        fillProds(e.target.value);
+      });
     document
       .getElementById("detailStockOutBtn")
       ?.addEventListener("click", () => openStockOutModal(store.id));
@@ -2663,27 +2651,48 @@
       list = list.filter((t) => t.toko_id === storeF.value);
     document.getElementById("myTxBody").innerHTML = list.length
       ? list
-          .map(
-            (t) => `
+          .map((t) => {
+            const storeLabel = getHistoryStoreName(t.toko_id, t);
+            const timeLabel = formatDateTime(
+              t.waktu_kejadian,
+              getStore(t.toko_id)?.zona_waktu,
+            );
+            const statusClass =
+              t.status === "selesai"
+                ? "badge-emerald"
+                : t.status === "konflik_stok"
+                  ? "badge-danger"
+                  : "badge-amber";
+            return `
           <tr class="ui-table-row">
-            <td class="ui-table-cell font-medium mono">${escapeHtml(t.nomor_nota)}</td>
-            <td class="ui-table-cell mono">${formatDateTime(t.waktu_kejadian, getStore(t.toko_id)?.zona_waktu)}</td>
-            <td class="ui-table-cell">${escapeHtml(getHistoryStoreName(t.toko_id, t))}</td>
-            <td class="ui-table-cell">${escapeHtml(t.nama_pembeli || "Umum")}</td>
-            <td class="ui-table-cell"><span class="badge ${t.status === "selesai" ? "badge-emerald" : t.status === "konflik_stok" ? "badge-danger" : "badge-amber"}">${escapeHtml(t.status)}</span></td>
-            <td class="ui-table-cell">${renderSalesDepositBadge(t)}</td>
+            <td class="ui-table-cell font-medium mono">
+              ${escapeHtml(t.nomor_nota)}
+              <div class="tx-meta-mobile">
+                <span><strong>${escapeHtml(storeLabel)}</strong> · ${escapeHtml(timeLabel)}</span>
+                <span>Penyetor: ${escapeHtml(t.nama_pembeli || "Umum")}</span>
+                <div class="manual-meta-badges">
+                  <span class="badge ${statusClass}">${escapeHtml(t.status)}</span>
+                  ${renderSalesDepositBadge(t)}
+                </div>
+              </div>
+            </td>
+            <td class="ui-table-cell mono col-hide-mobile">${timeLabel}</td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(storeLabel)}</td>
+            <td class="ui-table-cell col-hide-mobile">${escapeHtml(t.nama_pembeli || "Umum")}</td>
+            <td class="ui-table-cell col-hide-mobile"><span class="badge ${statusClass}">${escapeHtml(t.status)}</span></td>
+            <td class="ui-table-cell col-hide-mobile">${renderSalesDepositBadge(t)}</td>
             <td class="ui-table-cell text-right mono"><strong>${formatRp(t.total)}</strong>${t.total_diskon > 0 ? `<div style="font-size:0.7rem;color:var(--color-success);font-weight:700;">Hemat ${formatRp(t.total_diskon)}</div>` : ""}</td>
             <td class="ui-table-cell text-right"><button type="button" class="btn btn-sm btn-outline" data-reprint-my="${escapeHtml(t.id)}">Cetak Ulang</button></td>
           </tr>
-        `,
-          )
+        `;
+          })
           .join("")
       : `<tr class="ui-table-row"><td colspan="8" class="ui-table-empty">${periodMode === "all" ? "Belum ada riwayat transaksi milik Anda." : "Tidak ada riwayat nota toko dalam 1 bulan terakhir."}</td></tr>`;
     const myTxFooter = document.getElementById("myTxFooter");
     if (myTxFooter) {
       const mySum = list.reduce((s, t) => s + (Number(t.total) || 0), 0);
       myTxFooter.innerHTML = list.length
-        ? `<tr class="ui-table-row"><td colspan="6">Total (${list.length} nota setoran)</td><td class="text-right mono">${formatRp(mySum)}</td><td></td></tr>`
+        ? `<tr class="ui-table-row"><td class="ui-table-cell">Total (${list.length} nota setoran)</td><td class="ui-table-cell col-hide-mobile" colspan="5"></td><td class="ui-table-cell text-right mono">${formatRp(mySum)}</td><td class="ui-table-cell"></td></tr>`
         : "";
     }
     document
@@ -2709,29 +2718,40 @@
     if (mBody) {
       mBody.innerHTML = mList.length
         ? mList
-            .map(
-              (m) => `
+            .map((m) => {
+              const discAmt =
+                Number(m.diskon_item || 0) + Number(m.diskon_nota_nominal || 0);
+              const depositBadgeHtml = renderSalesDepositBadge(m);
+              return `
             <tr class="ui-table-row">
-              <td class="ui-table-cell font-medium mono">${escapeHtml(m.nomor_nota)}</td>
-              <td class="ui-table-cell mono">${formatDateTime(m.waktu_kejadian)}</td>
-              <td class="ui-table-cell"><strong>${escapeHtml(m.nama_pembeli)}</strong><div class="mono" style="font-size:0.74rem;color:var(--ink-muted);">${escapeHtml(m.telepon_pembeli)}</div></td>
-              <td class="ui-table-cell" style="max-width:220px;font-size:0.78rem;color:var(--ink-secondary);white-space:normal;">${escapeHtml(m.alamat_pembeli)}</td>
-              <td class="ui-table-cell">${renderSalesDepositBadge(m)}</td>
+              <td class="ui-table-cell font-medium mono">
+                <div>${escapeHtml(m.nomor_nota)}</div>
+                <div class="manual-meta-mobile">
+                  <div><strong>${escapeHtml(m.nama_pembeli)}</strong> · <span class="mono">${escapeHtml(m.telepon_pembeli)}</span></div>
+                  <div>${formatDateTime(m.waktu_kejadian)}</div>
+                  ${m.alamat_pembeli ? `<div>${escapeHtml(m.alamat_pembeli)}</div>` : ""}
+                  <div class="manual-meta-badges">${depositBadgeHtml}</div>
+                </div>
+              </td>
+              <td class="ui-table-cell mono col-hide-mobile">${formatDateTime(m.waktu_kejadian)}</td>
+              <td class="ui-table-cell col-hide-mobile"><strong>${escapeHtml(m.nama_pembeli)}</strong><div class="mono" style="font-size:0.74rem;color:var(--ink-muted);">${escapeHtml(m.telepon_pembeli)}</div></td>
+              <td class="ui-table-cell col-hide-mobile" style="max-width:220px;font-size:0.78rem;color:var(--ink-secondary);white-space:normal;">${escapeHtml(m.alamat_pembeli)}</td>
+              <td class="ui-table-cell col-hide-mobile">${depositBadgeHtml}</td>
               <td class="ui-table-cell text-right mono">
                 <strong>${formatRp(m.total)}</strong>
-                ${Number(m.diskon_item || 0) + Number(m.diskon_nota_nominal || 0) > 0 ? `<div style="font-size:0.7rem;color:var(--color-success);font-weight:700;">Diskon ${formatRp(Number(m.diskon_item || 0) + Number(m.diskon_nota_nominal || 0))}</div>` : ""}
+                ${discAmt > 0 ? `<div style="font-size:0.7rem;color:var(--color-success);font-weight:700;">Diskon ${formatRp(discAmt)}</div>` : ""}
                 ${Number(m.nilai_gratis || 0) > 0 ? `<div style="font-size:0.7rem;color:var(--color-info);font-weight:700;">Bonus Gratis ${formatRp(m.nilai_gratis)}</div>` : ""}
               </td>
               <td class="ui-table-cell text-right"><button type="button" class="btn btn-sm btn-outline" data-reprint-manual="${escapeHtml(m.id)}">Cetak Ulang</button></td>
             </tr>
-          `,
-            )
+          `;
+            })
             .join("")
         : '<tr class="ui-table-row"><td colspan="7" class="ui-table-empty">Belum ada penjualan petani manual milik Anda.</td></tr>';
       if (mFooter) {
         const manSum = mList.reduce((s, m) => s + (Number(m.total) || 0), 0);
         mFooter.innerHTML = mList.length
-          ? `<tr class="ui-table-row"><td colspan="5">Total (${mList.length} nota petani)</td><td class="text-right mono">${formatRp(manSum)}</td><td></td></tr>`
+          ? `<tr class="ui-table-row"><td>Total (${mList.length} nota)</td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="col-hide-mobile"></td><td class="text-right mono">${formatRp(manSum)}</td><td></td></tr>`
           : "";
       }
       mBody.querySelectorAll("[data-reprint-manual]").forEach((b) => {
@@ -3477,6 +3497,13 @@
         closeSidebarPopovers();
     });
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        ["receiptModal", "saleConfirmModal", "stockOutModal"].forEach((id) => {
+          const m = document.getElementById(id);
+          if (m && !m.hidden) m.hidden = true;
+        });
+        return;
+      }
       if (
         (e.ctrlKey || e.metaKey) &&
         !e.altKey &&
@@ -3552,11 +3579,11 @@
       renderTopbarBreadcrumb();
     });
     window.addEventListener("online", async () => {
-      if (currentStaffUser && !accessToken && !refreshToken) {
-        lockSessionForPinReauth(
-          "Koneksi tersambung kembali. Masukkan PIN Anda untuk melanjutkan sesi.",
-        );
-        renderChrome();
+      if (currentStaffUser && !accessToken && refreshToken) {
+        const refreshed = await refreshSalesSession();
+        if (!refreshed) return;
+      } else if (currentStaffUser && !accessToken && !refreshToken) {
+        showSalesAuthGate("Sesi berakhir. Silakan masuk kembali.");
         return;
       }
       connectSse();
@@ -4273,6 +4300,7 @@
       .addEventListener("click", async () => {
         if (!printerPref.btPermissionGranted)
           return showToast("Izin BLUETOOTH_CONNECT belum diberikan.", "error");
+        if (isPrintBusy) return;
         const testText = window.StokkuThermalPrinter
           ? window.StokkuThermalPrinter.buildTestPrintText(printerPref)
           : "TEST PRINT RPP02N";
@@ -4286,6 +4314,7 @@
           );
           return;
         }
+        isPrintBusy = true;
         try {
           await window.StokkuThermalPrinter.printReceipt(testText, printerPref);
           showToast(
@@ -4293,6 +4322,8 @@
           );
         } catch (err) {
           showToast(err.message || "Gagal mencetak uji ke RPP02N.", "error");
+        } finally {
+          isPrintBusy = false;
         }
       });
 
@@ -4335,9 +4366,13 @@
     document
       .getElementById("confirmPrintBtn")
       .addEventListener("click", async () => {
+        if (isPrintBusy) return;
+        const printBtn = document.getElementById("confirmPrintBtn");
         const receiptText =
           document.getElementById("modalReceiptPre").textContent || "";
         const printStartMs = Date.now();
+        isPrintBusy = true;
+        if (printBtn) printBtn.disabled = true;
         try {
           if (window.StokkuThermalPrinter) {
             await window.StokkuThermalPrinter.printReceipt(
@@ -4363,6 +4398,9 @@
             err.message || "Gagal mencetak ke printer RPP02N.",
             "error",
           );
+        } finally {
+          isPrintBusy = false;
+          if (printBtn) printBtn.disabled = false;
         }
       });
     document
@@ -4384,9 +4422,6 @@
       .addEventListener("input", (e) => {
         e.target.value = e.target.value.replace(/\D/g, "");
       });
-    document.getElementById("unlockPinInput").addEventListener("input", (e) => {
-      e.target.value = e.target.value.replace(/\D/g, "");
-    });
 
     document
       .getElementById("changePasswordForm")
@@ -4415,7 +4450,6 @@
           accessToken = res.accessToken;
           if (res.refreshToken) refreshToken = res.refreshToken;
           saveSalesSession();
-          await saveOfflinePinVerifier(currentStaffUser?.id, newPassword);
           document.getElementById("oldPasswordInput").value = "";
           document.getElementById("newPasswordInput").value = "";
           showToast("PIN baru berhasil disimpan & sesi lama dicabut.");
@@ -4472,171 +4506,6 @@
         } finally {
           if (submitBtn) submitBtn.disabled = false;
         }
-      });
-
-    const lockNow = (reasonMsg = "") => {
-      if (!currentStaffUser) return;
-      persistLockState(true);
-      document.getElementById("lockStaffName").textContent =
-        currentStaffUser.nama || "Petugas";
-      const descEl = document.getElementById("lockModalDesc");
-      if (descEl) {
-        const who = currentStaffUser.nama || "Petugas";
-        const uname = currentStaffUser.username
-          ? ` (@${currentStaffUser.username})`
-          : "";
-        descEl.textContent = reasonMsg
-          ? `${reasonMsg} — ${who}${uname}`
-          : `Aplikasi masih terbuka untuk ${who}${uname}. Masukkan PIN Anda untuk melanjutkan (tidak perlu login ulang).`;
-      }
-      const pinInp = document.getElementById("unlockPinInput");
-      if (pinInp) pinInp.value = "";
-      const lockErr = document.getElementById("unlockPinError");
-      if (lockErr) lockErr.hidden = true;
-      document.getElementById("screenLockModal").hidden = false;
-      if (pinInp && typeof pinInp.focus === "function") pinInp.focus();
-    };
-    const resetInactivityTimer = () => {
-      lastActivityAt = Date.now();
-      if (inactivityTimer) clearTimeout(inactivityTimer);
-      if (
-        !currentStaffUser ||
-        !document.getElementById("screenLockModal").hidden
-      )
-        return;
-      inactivityTimer = setTimeout(() => lockNow(""), INACTIVITY_LOCK_MS);
-    };
-    const checkResumeLock = () => {
-      if (!currentStaffUser) return;
-      const lockModal = document.getElementById("screenLockModal");
-      if (!lockModal || !lockModal.hidden) return;
-      if (Date.now() - lastActivityAt >= INACTIVITY_LOCK_MS) {
-        lockNow(
-          "Aplikasi tidak aktif melebihi batas waktu. Masukkan PIN untuk membuka layar.",
-        );
-      }
-    };
-    lockNowFn = lockNow;
-    resetInactivityTimerFn = resetInactivityTimer;
-    ["pointerdown", "keydown", "touchstart", "scroll"].forEach((evt) => {
-      document.addEventListener(evt, resetInactivityTimer, { passive: true });
-    });
-    document.addEventListener?.("visibilitychange", () => {
-      if (!document.hidden) checkResumeLock();
-    });
-    window.addEventListener?.("focus", checkResumeLock);
-    window.addEventListener?.("pageshow", checkResumeLock);
-    document
-      .getElementById("lockScreenBtn")
-      .addEventListener("click", () => lockNow(""));
-    document
-      .getElementById("lockScreenBtn2")
-      .addEventListener("click", () => lockNow(""));
-    document
-      .getElementById("lockSwitchAccountBtn")
-      ?.addEventListener("click", logoutSales);
-    document
-      .getElementById("unlockForm")
-      .addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const pin = document.getElementById("unlockPinInput").value.trim();
-        const errEl = document.getElementById("unlockPinError");
-        if (errEl) errEl.hidden = true;
-        if (!/^\d{4,}$/.test(pin)) {
-          if (errEl) {
-            errEl.textContent = "Masukkan PIN minimal 4 digit angka (0-9).";
-            errEl.hidden = false;
-          }
-          return;
-        }
-        if (isBrowserOnline()) {
-          const expMs = getTokenExpMs(accessToken);
-          const tokenMissingOrExpired =
-            !accessToken || (expMs > 0 && Date.now() >= expMs);
-          if (!tokenMissingOrExpired) {
-            try {
-              await apiFetch("/api/auth/verify-pin", {
-                method: "POST",
-                body: JSON.stringify({ pin }),
-              });
-              await saveOfflinePinVerifier(currentStaffUser?.id, pin);
-            } catch (err) {
-              const isTokenError =
-                err.status === 401 &&
-                /token|kedaluwarsa|otentikasi/i.test(err.message || "");
-              if (!isTokenError) {
-                if (err.status === 403) {
-                  showSalesAuthGate(
-                    err.message || "Akun dinonaktifkan oleh Admin.",
-                  );
-                  return;
-                }
-                if (errEl) {
-                  errEl.textContent = err.message || "PIN salah.";
-                  errEl.hidden = false;
-                }
-                return;
-              }
-              accessToken = null;
-            }
-          }
-          if (!accessToken) {
-            if (!currentStaffUser?.username) {
-              showSalesAuthGate("Sesi tidak ditemukan. Silakan masuk kembali.");
-              return;
-            }
-            try {
-              const reauth = await apiFetch("/api/auth/sales-login", {
-                method: "POST",
-                body: JSON.stringify({
-                  username: currentStaffUser.username,
-                  password: pin,
-                }),
-              });
-              accessToken = reauth.accessToken;
-              refreshToken = reauth.refreshToken;
-              currentStaffUser = reauth.user;
-              saveSalesSession();
-              await saveOfflinePinVerifier(reauth.user.id, pin);
-              connectSse();
-              await syncFromServer();
-            } catch (err) {
-              if (err.status === 403) {
-                showSalesAuthGate(
-                  err.message || "Akun dinonaktifkan oleh Admin.",
-                );
-                return;
-              }
-              if (errEl) {
-                errEl.textContent = err.message || "PIN Sales salah.";
-                errEl.hidden = false;
-              }
-              return;
-            }
-          }
-        } else {
-          let storedVerifier = "";
-          try {
-            storedVerifier = sessionStorage.getItem(PIN_VERIFIER_KEY) || "";
-          } catch (_) {}
-          const candidateVerifier = await hashOfflinePin(
-            currentStaffUser?.id,
-            pin,
-          );
-          if (!storedVerifier || candidateVerifier !== storedVerifier) {
-            if (errEl) {
-              errEl.textContent = storedVerifier
-                ? "PIN Sales salah."
-                : "Sambungkan internet untuk verifikasi PIN offline pertama kali.";
-              errEl.hidden = false;
-            }
-            return;
-          }
-        }
-        persistLockState(false);
-        document.getElementById("screenLockModal").hidden = true;
-        resetInactivityTimer();
-        showToast("Layar dibuka kembali.");
       });
 
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -4715,13 +4584,21 @@
       accessToken = saved.accessToken || null;
       refreshToken = saved.refreshToken || null;
       currentStaffUser = saved.user;
-      if (!accessToken) {
-        lockSessionForPinReauth(
-          "Aplikasi masih terbuka. Masukkan PIN Anda untuk melanjutkan tanpa login ulang.",
-        );
+      if (!accessToken && !refreshToken) {
+        showSalesAuthGate("Sesi Sales berakhir. Silakan masuk kembali.");
       } else if (!isBrowserOnline()) {
         showSalesDashboardShell();
         renderAll();
+      } else if (!accessToken && refreshToken) {
+        const refreshed = await refreshSalesSession();
+        if (refreshed) {
+          showSalesDashboardShell();
+          connectSse();
+          await syncFromServer();
+        } else if (currentStaffUser) {
+          showSalesDashboardShell();
+          renderAll();
+        }
       } else {
         try {
           const me = await apiFetch("/api/auth/me");
@@ -4735,39 +4612,11 @@
             showSalesAuthGate(
               err1.message || "Akun dinonaktifkan atau dicabut oleh Admin.",
             );
-          } else if (err1?.status === 401 && refreshToken) {
-            try {
-              const ref = await apiFetch("/api/auth/refresh", {
-                method: "POST",
-                body: JSON.stringify({ refreshToken }),
-              });
-              accessToken = ref.accessToken;
-              refreshToken = ref.refreshToken;
-              currentStaffUser = ref.user;
-              saveSalesSession();
-              showSalesDashboardShell();
-              connectSse();
-              await syncFromServer();
-            } catch (err2) {
-              if (err2?.status === 403) {
-                showSalesAuthGate(
-                  err2.message || "Akun dinonaktifkan oleh Admin.",
-                );
-              } else if (err2?.status === 401) {
-                lockSessionForPinReauth(
-                  "Sesi berakhir sementara. Masukkan PIN Anda untuk melanjutkan tanpa login ulang.",
-                );
-              } else {
-                showSalesDashboardShell();
-                renderAll();
-              }
-            }
           } else if (err1?.status === 401) {
-            lockSessionForPinReauth(
-              "Sesi berakhir sementara. Masukkan PIN Anda untuk melanjutkan tanpa login ulang.",
-            );
+            if (!currentStaffUser) return;
+            showSalesAuthGate("Sesi Sales berakhir. Silakan masuk kembali.");
           } else {
-            // Network/offline error: keep cached workspace open instead of kicking back to full login
+            // Network/offline error: keep cached workspace open instead of kicking back to login
             showSalesDashboardShell();
             renderAll();
           }
@@ -4777,9 +4626,10 @@
       showSalesAuthGate("");
     }
 
-    // Real-time token keep-alive & polling fallback every 30 seconds
+    // Real-time token keep-alive & polling fallback every 30 seconds (no auto-lock PIN)
     setInterval(async () => {
-      if (!currentStaffUser || !isBrowserOnline()) return;
+      if (!currentStaffUser) return;
+      if (!isBrowserOnline()) return;
       const exp = getTokenExpMs(accessToken);
       if (
         refreshToken &&

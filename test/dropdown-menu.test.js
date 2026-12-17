@@ -344,6 +344,32 @@ async function runTests() {
     assert.ok(serverJs.includes('"ui-dropdown-menu.js"'));
   });
 
+  test("sanitizeHref rejects protocol-relative URLs and remount cleans up open menus", () => {
+    const { api, dom } = loadDropdownRuntime();
+    const host = dom.makeNode("div");
+    const inst = api.mountAvatarMenu(host, {
+      groups: [[{ label: "Bad Link", href: "//evil.example.com" }]],
+    });
+    const item = host.querySelector('[data-slot="dropdown-menu-item"]');
+    assert.strictEqual(item.tagName, "BUTTON");
+    assert.ok(!item.href);
+
+    inst.open();
+    // Remount into same host replaces DOM and cleans old entry cleanly
+    api.mountAvatarMenu(host, {
+      groups: [[{ label: "Fresh Link", href: "admin.html" }]],
+    });
+    const freshItem = host.querySelector('[data-slot="dropdown-menu-item"]');
+    assert.strictEqual(freshItem.tagName, "A");
+    assert.strictEqual(freshItem.href, "admin.html");
+    dom.document.dispatchEvent({
+      type: "keydown",
+      key: "Escape",
+      preventDefault: () => {},
+    });
+    assert.strictEqual(dom.getActiveElement(), null);
+  });
+
   console.log(`\nAll ${passed} shadcn/ui DropdownMenuAvatar tests passed!\n`);
 }
 

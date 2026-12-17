@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="ui-dropdown-menu.css?v=20261215a" />
     <link rel="stylesheet" href="ui-forgot-password.css?v=20261215a" />
     <link rel="stylesheet" href="ui-login.css?v=20261215a" />
+    <link rel="stylesheet" href="ui-product-colors.css?v=20261216a" />
     <link rel="stylesheet" href="ui-select.css?v=20261210n" />
     <link rel="stylesheet" href="ui-table.css?v=20261210n" />
     <link rel="stylesheet" href="ui-toast.css?v=20261215a" />
@@ -636,27 +637,6 @@
                   >0</span
                 >
               </button>
-              <button
-                type="button"
-                class="ui-dropdown-item"
-                data-slot="dropdown-menu-item"
-                id="adminNavLockBtn"
-                role="menuitem"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-                <span class="ui-dropdown-item-label">Kunci Layar Admin</span>
-              </button>
             </div>
             <div
               class="ui-dropdown-separator"
@@ -742,6 +722,8 @@
               type="button"
               class="sidebar-trigger"
               id="sidebarTriggerBtn"
+              aria-controls="sidebar"
+              aria-expanded="false"
               aria-label="Toggle Sidebar"
               title="Toggle Sidebar (Ctrl+B)"
             >
@@ -835,14 +817,6 @@
           </div>
         </header>
 
-        <div
-          class="toast-region ui-toaster"
-          id="toastRegion"
-          data-slot="toast-viewport"
-          aria-live="polite"
-          aria-label="Notifikasi"
-        ></div>
-
         <!-- MAIN ADMIN WORKSPACE -->
         <main class="admin-content" id="adminMain">
           <!-- VIEW 1: EXECUTIVE OVERVIEW & PILOT METRICS -->
@@ -904,16 +878,16 @@
                 </div>
               </div>
               <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table overview-stores-table">
                   <thead>
                     <tr>
-                      <th>Nama Lokasi</th>
-                      <th>Tipe</th>
-                      <th>Wilayah</th>
-                      <th>PIC &amp; Kontak</th>
+                      <th>Toko</th>
+                      <th class="col-hide-mobile">Tipe</th>
+                      <th class="col-hide-mobile">Wilayah</th>
+                      <th class="col-hide-mobile">PIC &amp; Kontak</th>
                       <th>Status</th>
-                      <th>Total Unit</th>
-                      <th>Nilai Stok</th>
+                      <th class="text-right overview-stok-col">Stok</th>
+                      <th class="col-hide-mobile text-right">Nilai Stok</th>
                     </tr>
                   </thead>
                   <tbody id="overviewLocationBody"></tbody>
@@ -947,12 +921,21 @@
                   type="search"
                   id="storeSearchInput"
                   class="input"
+                  aria-label="Cari nama toko, alamat, atau PIC"
                   placeholder="Cari nama toko, alamat, atau PIC..."
                 />
-                <select id="storeRegionFilter" class="input">
+                <select
+                  id="storeRegionFilter"
+                  class="input"
+                  aria-label="Filter wilayah toko"
+                >
                   <option value="all">Semua Wilayah</option>
                 </select>
-                <select id="storeStatusFilter" class="input">
+                <select
+                  id="storeStatusFilter"
+                  class="input"
+                  aria-label="Filter status toko"
+                >
                   <option value="all">Semua Status</option>
                   <option value="active">Aktif</option>
                   <option value="inactive">Nonaktif</option>
@@ -966,12 +949,12 @@
                   <thead>
                     <tr>
                       <th>Lokasi &amp; Alamat</th>
-                      <th>Tipe</th>
-                      <th>Wilayah</th>
-                      <th>PIC</th>
-                      <th>Zona</th>
-                      <th>Total Stok</th>
-                      <th>Versi</th>
+                      <th class="col-hide-mobile">Tipe</th>
+                      <th class="col-hide-mobile">Wilayah</th>
+                      <th class="col-hide-mobile">PIC</th>
+                      <th class="col-hide-mobile">Zona</th>
+                      <th class="col-hide-mobile">Total Stok</th>
+                      <th class="col-hide-mobile">Versi</th>
                       <th>Status</th>
                       <th>Aksi</th>
                     </tr>
@@ -1200,20 +1183,37 @@
                 </div>
               </div>
               <div class="filter-bar">
-                <select id="restockPeriodFilter" class="input">
+                <select
+                  id="restockPeriodFilter"
+                  class="input"
+                  aria-label="Filter periode riwayat restock"
+                >
                   <option value="1m" selected>1 Bulan Terakhir</option>
                   <option value="all">Semua Riwayat</option>
                 </select>
-                <input type="date" id="restockFilterDate" class="input" />
-                <select id="restockFilterStore" class="input">
+                <input
+                  type="date"
+                  id="restockFilterDate"
+                  class="input"
+                  aria-label="Filter tanggal riwayat restock"
+                />
+                <select
+                  id="restockFilterStore"
+                  class="input"
+                  aria-label="Filter lokasi riwayat restock"
+                >
                   <option value="all">Semua Lokasi</option>
                 </select>
-                <select id="restockFilterProduct" class="input">
+                <select
+                  id="restockFilterProduct"
+                  class="input"
+                  aria-label="Filter produk riwayat restock"
+                >
                   <option value="all">Semua Produk</option>
                 </select>
               </div>
               <div class="table-wrap ui-table-container">
-                <table class="data-table ui-table">
+                <table class="data-table ui-table restock-history-table">
                   <caption class="ui-table-caption">
                     Riwayat stok masuk append-only per batch restock toko
                     terdaftar.
@@ -1221,11 +1221,13 @@
                   <thead class="ui-table-header">
                     <tr class="ui-table-row">
                       <th class="ui-table-head">Waktu &amp; Batch</th>
-                      <th class="ui-table-head">Lokasi</th>
-                      <th class="ui-table-head">Produk</th>
+                      <th class="ui-table-head col-hide-mobile">Lokasi</th>
+                      <th class="ui-table-head col-hide-mobile">Produk</th>
                       <th class="ui-table-head text-right">Qty</th>
-                      <th class="ui-table-head text-right">Stok Akhir</th>
-                      <th class="ui-table-head">Admin</th>
+                      <th class="ui-table-head text-right col-hide-mobile">
+                        Stok Akhir
+                      </th>
+                      <th class="ui-table-head col-hide-mobile">Admin</th>
                       <th class="ui-table-head text-right">Nota</th>
                     </tr>
                   </thead>
@@ -1264,9 +1266,14 @@
                   type="search"
                   id="prodSearchInput"
                   class="input"
+                  aria-label="Cari kode SKU atau nama produk"
                   placeholder="Cari kode SKU atau nama produk..."
                 />
-                <select id="prodStatusFilter" class="input">
+                <select
+                  id="prodStatusFilter"
+                  class="input"
+                  aria-label="Filter status produk"
+                >
                   <option value="all">Semua Status</option>
                   <option value="active">Aktif</option>
                   <option value="inactive">Nonaktif</option>
@@ -1278,12 +1285,14 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th>Kode SKU</th>
+                      <th class="col-hide-mobile">Kode SKU</th>
                       <th>Nama Produk</th>
-                      <th>Satuan</th>
-                      <th>Harga Normal</th>
-                      <th>Diskon &amp; Harga Setoran / Pcs</th>
-                      <th>Total Stok Nasional</th>
+                      <th class="col-hide-mobile">Satuan</th>
+                      <th class="col-hide-mobile">Harga Normal</th>
+                      <th class="col-hide-mobile">
+                        Diskon &amp; Harga Setoran / Pcs
+                      </th>
+                      <th class="col-hide-mobile">Total Stok Nasional</th>
                       <th>Status</th>
                       <th>Aksi</th>
                     </tr>
@@ -1299,13 +1308,10 @@
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>
-                    Manajemen Akun Pengguna &amp; Kontrol Sesi
-                    (<code>pengguna</code>)
-                  </h2>
+                  <h2>Manajemen Akun Pengguna</h2>
                   <p>
-                    Minimal 1 Admin aktif wajib tersedia · Menonaktifkan User
-                    langsung mencabut refresh token
+                    Minimal 1 Admin aktif wajib tersedia · Nonaktifkan akun
+                    langsung mencabut sesi aktif
                   </p>
                 </div>
                 <button
@@ -1318,16 +1324,16 @@
               </div>
 
               <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table admin-users-table">
                   <thead>
                     <tr>
-                      <th>Nama Petugas</th>
-                      <th>Username</th>
-                      <th>Email Verifikasi</th>
-                      <th>Peran (Role)</th>
-                      <th>Status Akun</th>
-                      <th>Status Sesi</th>
-                      <th>Aksi</th>
+                      <th>Pengguna</th>
+                      <th class="col-hide-mobile">Username</th>
+                      <th class="col-hide-mobile">Email Verifikasi</th>
+                      <th class="col-hide-mobile">Peran (Role)</th>
+                      <th>Status</th>
+                      <th class="col-hide-mobile">Status Sesi</th>
+                      <th class="text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="adminUsersBody"></tbody>
@@ -1400,18 +1406,34 @@
                   >
                     + Input Stok Terjual / Setoran
                   </button>
-                  <select id="txPeriodFilter" class="input input-sm">
+                  <select
+                    id="txPeriodFilter"
+                    class="input input-sm"
+                    aria-label="Filter periode transaksi"
+                  >
                     <option value="1m" selected>1 Bulan Terakhir</option>
                     <option value="all">Semua Riwayat</option>
                   </select>
-                  <select id="txStoreFilter" class="input input-sm">
+                  <select
+                    id="txStoreFilter"
+                    class="input input-sm"
+                    aria-label="Filter toko transaksi"
+                  >
                     <option value="all">Semua Toko</option>
                   </select>
-                  <select id="txStatusFilter" class="input input-sm">
+                  <select
+                    id="txStatusFilter"
+                    class="input input-sm"
+                    aria-label="Filter status transaksi"
+                  >
                     <option value="all">Semua Status</option>
                     <option value="selesai">Selesai</option>
                   </select>
-                  <select id="txDepositFilter" class="input input-sm">
+                  <select
+                    id="txDepositFilter"
+                    class="input input-sm"
+                    aria-label="Filter status setoran"
+                  >
                     <option value="all">Semua Setoran</option>
                     <option value="pending">Belum Diterima</option>
                     <option value="diterima">Uang Diterima ✓</option>
@@ -1426,12 +1448,14 @@
                   <thead class="ui-table-header">
                     <tr class="ui-table-row">
                       <th class="ui-table-head w-invoice">Nomor Nota</th>
-                      <th class="ui-table-head">Waktu</th>
-                      <th class="ui-table-head">Toko</th>
-                      <th class="ui-table-head">Petugas</th>
-                      <th class="ui-table-head">Penyetor</th>
-                      <th class="ui-table-head">Status</th>
-                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head col-hide-mobile">Waktu</th>
+                      <th class="ui-table-head col-hide-mobile">Toko</th>
+                      <th class="ui-table-head col-hide-mobile">Petugas</th>
+                      <th class="ui-table-head col-hide-mobile">Penyetor</th>
+                      <th class="ui-table-head col-hide-mobile">Status</th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Setoran Admin
+                      </th>
                       <th class="ui-table-head text-right">Total</th>
                       <th class="ui-table-head text-right">Aksi</th>
                     </tr>
@@ -1451,14 +1475,18 @@
                     stok toko &amp; verifikasi setoran uang diterima
                   </p>
                 </div>
-                <select id="manualDepositFilter" class="input input-sm">
+                <select
+                  id="manualDepositFilter"
+                  class="input input-sm"
+                  aria-label="Filter status setoran penjualan manual"
+                >
                   <option value="all">Semua Setoran</option>
                   <option value="pending">Belum Diterima</option>
                   <option value="diterima">Uang Diterima ✓</option>
                 </select>
               </div>
               <div class="table-wrap ui-table-container">
-                <table class="data-table ui-table">
+                <table class="data-table ui-table manual-sales-table">
                   <caption class="ui-table-caption">
                     Riwayat penjualan produk manual kepada petani individu
                     (non-stok toko).
@@ -1466,12 +1494,18 @@
                   <thead class="ui-table-header">
                     <tr class="ui-table-row">
                       <th class="ui-table-head w-invoice">Nomor Nota</th>
-                      <th class="ui-table-head">Waktu</th>
-                      <th class="ui-table-head">Sales</th>
-                      <th class="ui-table-head">Pembeli &amp; Telp</th>
-                      <th class="ui-table-head">Alamat</th>
-                      <th class="ui-table-head">Diskon / Bonus</th>
-                      <th class="ui-table-head">Setoran Admin</th>
+                      <th class="ui-table-head col-hide-mobile">Waktu</th>
+                      <th class="ui-table-head col-hide-mobile">Sales</th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Pembeli &amp; Telp
+                      </th>
+                      <th class="ui-table-head col-hide-mobile">Alamat</th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Diskon / Bonus
+                      </th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Setoran Admin
+                      </th>
                       <th class="ui-table-head text-right">Total Bayar</th>
                       <th class="ui-table-head text-right">Aksi</th>
                     </tr>
@@ -1510,21 +1544,34 @@
               </div>
 
               <div class="filter-bar">
-                <select id="mutasiFilterType" class="input">
+                <select
+                  id="mutasiFilterType"
+                  class="input"
+                  aria-label="Filter jenis mutasi stok"
+                >
                   <option value="all">Semua Mutasi</option>
                   <option value="masuk">Stok Masuk (+)</option>
                   <option value="keluar_all">Terjual / Keluar (-)</option>
                 </select>
-                <select id="mutasiFilterStore" class="input">
+                <select
+                  id="mutasiFilterStore"
+                  class="input"
+                  aria-label="Filter lokasi mutasi stok"
+                >
                   <option value="all">Semua Lokasi</option>
                 </select>
-                <select id="mutasiFilterProduct" class="input">
+                <select
+                  id="mutasiFilterProduct"
+                  class="input"
+                  aria-label="Filter produk mutasi stok"
+                >
                   <option value="all">Semua Produk</option>
                 </select>
                 <input
                   type="date"
                   id="mutasiFilterDate"
                   class="input"
+                  aria-label="Filter tanggal kejadian mutasi"
                   title="Filter Tanggal Kejadian"
                 />
                 <button
@@ -1555,13 +1602,17 @@
                   </caption>
                   <thead class="ui-table-header">
                     <tr class="ui-table-row">
-                      <th class="ui-table-head">Waktu</th>
-                      <th class="ui-table-head">Jenis</th>
+                      <th class="ui-table-head col-hide-mobile">Waktu</th>
+                      <th class="ui-table-head col-hide-mobile">Jenis</th>
                       <th class="ui-table-head">Lokasi &amp; Produk</th>
-                      <th class="ui-table-head text-right">Stok Awal</th>
+                      <th class="ui-table-head text-right col-hide-mobile">
+                        Stok Awal
+                      </th>
                       <th class="ui-table-head text-right">Mutasi</th>
                       <th class="ui-table-head text-right">Stok Akhir</th>
-                      <th class="ui-table-head">Referensi &amp; Petugas</th>
+                      <th class="ui-table-head col-hide-mobile">
+                        Referensi &amp; Petugas
+                      </th>
                     </tr>
                   </thead>
                   <tbody id="adminMutationBody" class="ui-table-body"></tbody>
@@ -1581,7 +1632,11 @@
                     Riwayat perubahan data penting &amp; upaya akses tidak sah
                   </p>
                 </div>
-                <select id="auditFilterAction" class="input input-sm">
+                <select
+                  id="auditFilterAction"
+                  class="input input-sm"
+                  aria-label="Filter aksi log audit"
+                >
                   <option value="all">Semua Aksi</option>
                   <option value="akses.ditolak">Akses Ditolak (403)</option>
                   <option value="toko">Perubahan Toko</option>
@@ -1749,55 +1804,6 @@
                 </div>
               </form>
             </div>
-
-            <div class="panel" style="margin-top: 1.1rem">
-              <div class="panel-head">
-                <div>
-                  <h2>Keamanan Akun Admin &amp; Ganti Password</h2>
-                  <p>
-                    Perbarui password akun Admin secara berkala (minimal 8
-                    karakter). Mengganti password akan mencabut seluruh sesi
-                    lama.
-                  </p>
-                </div>
-              </div>
-              <form id="adminChangePasswordForm" class="stack-form">
-                <div class="form-row-2">
-                  <div class="field">
-                    <label for="adminOldPassword">Password Saat Ini *</label>
-                    <input
-                      type="password"
-                      id="adminOldPassword"
-                      class="input"
-                      autocomplete="current-password"
-                      required
-                    />
-                  </div>
-                  <div class="field">
-                    <label for="adminNewPassword"
-                      >Password Baru (min. 8 karakter) *</label
-                    >
-                    <input
-                      type="password"
-                      id="adminNewPassword"
-                      class="input"
-                      minlength="8"
-                      autocomplete="new-password"
-                      required
-                    />
-                  </div>
-                </div>
-                <div class="form-error" id="adminPwFormError" hidden></div>
-                <div
-                  class="modal-actions"
-                  style="justify-content: flex-start; margin-top: 0"
-                >
-                  <button type="submit" class="btn btn-primary">
-                    Simpan Password Baru
-                  </button>
-                </div>
-              </form>
-            </div>
           </section>
         </main>
       </div>
@@ -1847,6 +1853,7 @@
             type="button"
             class="modal-close"
             data-close-modal="storeDetailModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -1866,7 +1873,7 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>Kode</th>
+                <th class="col-hide-mobile">Kode</th>
                 <th>Produk</th>
                 <th>Terjual (1 Bln)</th>
                 <th>Sisa Stok</th>
@@ -1944,6 +1951,7 @@
             type="button"
             class="modal-close"
             data-close-modal="withdrawStockModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2033,6 +2041,7 @@
             type="button"
             class="modal-close"
             data-close-modal="storeModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2173,6 +2182,7 @@
             type="button"
             class="modal-close"
             data-close-modal="productModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2192,6 +2202,43 @@
           <div class="field">
             <label for="prodNameInput">Nama Produk</label>
             <input type="text" id="prodNameInput" class="input" required />
+          </div>
+          <div class="cap-fieldset">
+            <div class="cap-fieldset-head">
+              <strong class="cap-fieldset-title"
+                >Warna Tutup Kemasan (Referensi CTHI)</strong
+              >
+              <span id="prodCapPreviewBadge"></span>
+            </div>
+            <input type="hidden" id="prodCapColorInput" value="" />
+            <div
+              id="prodCapSwatchGrid"
+              class="cap-swatch-grid"
+              role="group"
+              aria-label="Pilih warna tutup kemasan produk"
+            ></div>
+            <div class="cap-custom-row">
+              <label
+                for="prodCapHexInput"
+                style="font-size: 0.73rem; color: var(--ink-muted)"
+                >Custom warna tutup:</label
+              >
+              <input
+                type="color"
+                id="prodCapNativeColor"
+                class="cap-native-color"
+                value="#16A34A"
+                aria-label="Pemilih warna tutup custom"
+              />
+              <input
+                type="text"
+                id="prodCapHexInput"
+                class="input"
+                maxlength="7"
+                placeholder="#RRGGBB"
+                aria-label="Kode hex warna tutup"
+              />
+            </div>
           </div>
           <div class="field">
             <label for="prodPriceInput">Harga Jual Normal (Rupiah)</label>
@@ -2267,6 +2314,7 @@
             type="button"
             class="modal-close"
             data-close-modal="userModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2384,6 +2432,7 @@
             type="button"
             class="modal-close"
             data-close-modal="adminSaleModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2543,6 +2592,7 @@
             type="button"
             class="modal-close"
             data-close-modal="restockConfirmModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2556,49 +2606,8 @@
         ></div>
         <label
           id="restockLargeConfirmWrap"
+          class="restock-large-confirm-wrap"
           hidden
-          style="
-            display: flex;
-            align-items: flex-start;
-            gap: 0.5rem;
-            margin-top: 0.65rem;
-            padding: 0.65rem 0.75rem;
-            border-radius: 8px;
-            background: #fffbeb;
-            border: 1px solid #fde68a;
-            color: #92400e;
-            font-size: 0.82rem;
-            font-weight: 600;
-            cursor: pointer;
-          "
-        >
-          <input
-            type="checkbox"
-            id="restockLargeConfirmCheck"
-            style="margin-top: 0.15rem"
-          />
-          <span
-            >Saya sudah memeriksa ulang angka kuantitas &ge; 100.000 unit ini
-            dan mengonfirmasi pengiriman restock.</span
-          >
-        </label>
-        <label
-          id="restockLargeConfirmWrap"
-          hidden
-          style="
-            display: flex;
-            align-items: flex-start;
-            gap: 0.5rem;
-            margin-top: 0.65rem;
-            padding: 0.65rem 0.75rem;
-            border-radius: 8px;
-            background: #fffbeb;
-            border: 1px solid #fde68a;
-            color: #92400e;
-            font-size: 0.82rem;
-            font-weight: 600;
-            cursor: pointer;
-          "
         >
           <input
             type="checkbox"
@@ -2659,6 +2668,7 @@
             type="button"
             class="modal-close"
             data-close-modal="verifyDepositModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2736,6 +2746,7 @@
             type="button"
             class="modal-close"
             data-close-modal="receiptModal"
+            aria-label="Tutup dialog"
           >
             &times;
           </button>
@@ -2828,76 +2839,22 @@
       </div>
     </div>
 
-    <!-- MODAL: SCREEN LOCK (ADMIN RE-AUTH WITHOUT FULL LOGIN) -->
-    <div class="modal-backdrop" id="adminLockModal" hidden>
-      <div
-        class="modal-card modal-lock"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="adminLockModalTitle"
-      >
-        <div class="lock-icon" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-            <rect
-              x="4"
-              y="10"
-              width="16"
-              height="10"
-              rx="2.5"
-              stroke="currentColor"
-              stroke-width="2"
-            />
-            <path
-              d="M8 10V7C8 4.79086 9.79086 3 12 3C14.2091 3 16 4.79086 16 7V10"
-              stroke="currentColor"
-              stroke-width="2"
-            />
-          </svg>
-        </div>
-        <h2 id="adminLockModalTitle">Layar Admin Terkunci</h2>
-        <p id="adminLockModalDesc">
-          Masukkan kembali Password Admin untuk membuka sesi
-          <strong id="adminLockUserLabel">Admin</strong> tanpa perlu login
-          ulang.
-        </p>
-        <form id="adminUnlockForm" class="stack-form" novalidate>
-          <div class="field">
-            <input
-              type="password"
-              id="adminUnlockPassword"
-              class="input"
-              required
-              autocomplete="current-password"
-              aria-label="Password Admin"
-              placeholder="Masukkan Password Admin"
-            />
-          </div>
-          <div class="form-error" id="adminUnlockError" hidden></div>
-          <button
-            type="submit"
-            class="btn btn-primary btn-block"
-            id="adminUnlockSubmitBtn"
-          >
-            Buka Kunci Layar
-          </button>
-          <button
-            type="button"
-            class="btn btn-outline btn-block"
-            id="adminLockSwitchBtn"
-          >
-            Keluar / Ganti Akun
-          </button>
-        </form>
-      </div>
-    </div>
+    <div
+      class="toast-region ui-toaster"
+      id="toastRegion"
+      data-slot="toast-viewport"
+      aria-live="polite"
+      aria-label="Notifikasi"
+    ></div>
 
     <script src="ui-breadcrumb.js?v=20261213a"></script>
-    <script src="ui-chart.js?v=20261215a"></script>
+    <script src="ui-product-colors.js?v=20261216b"></script>
+    <script src="ui-chart.js?v=20261216a"></script>
     <script src="ui-dropdown-menu.js?v=20261215a"></script>
     <script src="ui-select.js?v=20261210m"></script>
     <script src="ui-toast.js?v=20261215a"></script>
     <script src="ui-forgot-password.js?v=20261215a"></script>
     <script src="thermal-printer.js?v=20261213a"></script>
-    <script src="admin.js?v=20261215b"></script>
+    <script src="admin.js?v=20261217a"></script>
   </body>
 </html>

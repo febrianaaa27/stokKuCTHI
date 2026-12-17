@@ -480,6 +480,10 @@ code {
   gap: 0.15rem;
 }
 
+.shadcn-popover[hidden] {
+  display: none !important;
+}
+
 .shadcn-popover.team-menu {
   top: calc(100% + 4px);
 }
@@ -650,7 +654,7 @@ code {
   flex-wrap: nowrap;
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 40;
   transition: min-height 0.18s ease;
 }
 
@@ -1240,6 +1244,8 @@ code {
   font-size: 0.85rem;
   font-weight: 800;
   line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sales-banner-pill-meta {
@@ -1790,22 +1796,16 @@ code {
   box-shadow: var(--shadow-md);
 }
 
-.modal-lock {
-  width: min(420px, 100%);
-  text-align: center;
-}
-
-.lock-icon {
-  font-size: 2rem;
-  color: var(--accent-emerald);
-  margin-bottom: 0.4rem;
-}
-
 .modal-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 0.75rem;
   margin-bottom: 1rem;
+}
+
+.modal-head > div {
+  min-width: 0;
 }
 
 .modal-head h2 {
@@ -1816,6 +1816,7 @@ code {
 .modal-close {
   width: 36px;
   height: 36px;
+  flex-shrink: 0;
   border-radius: 9px;
   border: 1px solid var(--border-subtle);
   background: transparent;
@@ -1979,6 +1980,7 @@ code {
 
 .printer-error-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -1987,7 +1989,6 @@ code {
   padding: 1.15rem;
   border-radius: 14px;
   display: flex;
-  justify-content: center;
   overflow-x: auto;
 }
 
@@ -1998,6 +1999,8 @@ code {
   border-radius: 4px 4px 0 0;
   box-shadow: var(--shadow-paper);
   position: relative;
+  margin: 0 auto;
+  flex-shrink: 0;
 }
 
 .receipt-pre {
@@ -2140,13 +2143,32 @@ code {
 
   .conn-pill {
     min-height: 32px;
-    padding: 0.25rem 0.56rem;
-    font-size: 0.7rem;
+    min-width: 0;
+    max-width: 140px;
+    padding: 0.24rem 0.5rem;
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .conn-pill > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .conn-dot {
+    flex-shrink: 0;
+  }
+
   .topbar-right {
-    gap: 0.38rem;
+    gap: 0.35rem;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .topbar-profile-mount {
+    flex-shrink: 0;
   }
 
   .last-sync-meta {

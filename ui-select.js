@@ -97,7 +97,23 @@
     else trigger.removeAttribute("aria-invalid");
 
     const ariaLabel = select.getAttribute("aria-label");
-    if (ariaLabel) trigger.setAttribute("aria-label", ariaLabel);
+    if (ariaLabel) {
+      trigger.setAttribute("aria-label", ariaLabel);
+    } else if (
+      select.id &&
+      typeof document !== "undefined" &&
+      typeof document.querySelector === "function"
+    ) {
+      const safeId =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(select.id)
+          : String(select.id).replace(/"/g, '\\"');
+      const lbl = document.querySelector(`label[for="${safeId}"]`);
+      if (lbl) {
+        if (!lbl.id) lbl.id = `ui-lbl-${select.id}`;
+        trigger.setAttribute("aria-labelledby", lbl.id);
+      }
+    }
   }
 
   function closeCurrentSelect({ restoreFocus = false } = {}) {
@@ -491,6 +507,7 @@
         const target = forId ? document.getElementById(forId) : null;
         if (target && instances.has(target)) {
           e.preventDefault();
+          closeCurrentSelect();
           const inst = instances.get(target);
           if (typeof inst.trigger.focus === "function") inst.trigger.focus();
           return;

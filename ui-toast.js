@@ -172,6 +172,7 @@
   function attachDismissBehaviors(entry) {
     const el = entry.el;
     let startX = null;
+    let activePointerId = null;
     let curDx = 0;
 
     el.addEventListener("mouseenter", () => clearTimer(entry));
@@ -182,20 +183,22 @@
     el.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       startX = e.clientX ?? null;
+      activePointerId = e.pointerId ?? null;
       curDx = 0;
-    });
-    el.addEventListener("pointermove", (e) => {
-      if (startX === null || e.clientX === undefined) return;
-      curDx = Math.max(0, e.clientX - startX);
-      if (curDx > 6 && el.style) {
-        el.style.transform = `translateX(${curDx}px)`;
-        el.style.opacity = String(Math.max(0.25, 1 - curDx / 160));
+      if (
+        activePointerId !== null &&
+        typeof el.setPointerCapture === "function"
+      ) {
+        try {
+          el.setPointerCapture(activePointerId);
+        } catch (_) {}
       }
     });
-    const finishSwipe = () => {
+    const finishSwipe = (cancelled = false) => {
       if (startX === null) return;
       startX = null;
-      if (curDx >= 72) {
+      activePointerId = null;
+      if (!cancelled && curDx >= 72) {
         close(entry.id);
       } else if (el.style) {
         el.style.transform = "";
@@ -203,8 +206,31 @@
       }
       curDx = 0;
     };
-    el.addEventListener("pointerup", finishSwipe);
-    el.addEventListener("pointercancel", finishSwipe);
+    el.addEventListener("pointermove", (e) => {
+      if (startX === null || e.clientX === undefined) return;
+      if (
+        activePointerId !== null &&
+        e.pointerId !== undefined &&
+        e.pointerId !== activePointerId
+      ) {
+        return;
+      }
+      if (
+        e.pointerType === "mouse" &&
+        e.buttons !== undefined &&
+        e.buttons === 0
+      ) {
+        finishSwipe(true);
+        return;
+      }
+      curDx = Math.max(0, e.clientX - startX);
+      if (curDx > 6 && el.style) {
+        el.style.transform = `translateX(${curDx}px)`;
+        el.style.opacity = String(Math.max(0.25, 1 - curDx / 160));
+      }
+    });
+    el.addEventListener("pointerup", () => finishSwipe(false));
+    el.addEventListener("pointercancel", () => finishSwipe(true));
   }
 
   function add(opts = {}, container = null) {

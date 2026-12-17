@@ -541,12 +541,19 @@
     };
   }
 
+  let activePrintInFlight = false;
+
   async function ensureBleCharacteristic(options = {}) {
     if (activeBleDevice?.gatt) {
-      if (!activeBleDevice.gatt.connected) {
+      if (!activeBleDevice.gatt.connected || !activeBleCharacteristic) {
+        const wasConnected = Boolean(activeBleDevice.gatt.connected);
         const server = await activeBleDevice.gatt.connect();
         activeBleCharacteristic = await findBleWritableCharacteristic(server);
-        if (activeBleCharacteristic && activeBleDevice.gatt.connected) {
+        if (
+          !wasConnected &&
+          activeBleCharacteristic &&
+          activeBleDevice.gatt.connected
+        ) {
           attachBleDisconnectHandler(activeBleDevice);
           emitStatusChange({
             type: "ble_connected",
@@ -898,11 +905,21 @@
     const paperWidth = Number(options.paperWidth) === 80 ? 80 : 58;
     const bytes = buildEscPosBytes(receiptText, options);
 
-    if (mode === "web_bluetooth") {
-      return await writeBleEscPos(bytes, options);
-    }
-    if (mode === "web_serial") {
-      return await writeSerialEscPos(bytes, options);
+    if (mode === "web_bluetooth" || mode === "web_serial") {
+      if (activePrintInFlight) {
+        throw new Error(
+          "Proses cetak nota sebelumnya masih berjalan. Tunggu sebentar.",
+        );
+      }
+      activePrintInFlight = true;
+      try {
+        if (mode === "web_bluetooth") {
+          return await writeBleEscPos(bytes, options);
+        }
+        return await writeSerialEscPos(bytes, options);
+      } finally {
+        activePrintInFlight = false;
+      }
     }
     if (mode === "rawbt") {
       return printViaRawBt(bytes);

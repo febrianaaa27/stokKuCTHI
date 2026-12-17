@@ -67,6 +67,10 @@ declare
   v_use_co_disc boolean;
   v_manual_pct integer;
   v_manual_nom integer;
+  v_harga_khusus integer;
+  v_queue_id uuid;
+  v_is_conflict boolean := false;
+  v_sisa integer;
   v_disc_unit integer;
   v_ws_disc_unit integer;
   v_co_disc_unit integer;
@@ -102,7 +106,7 @@ begin
 
   for v_item in select * from jsonb_array_elements(p_items) order by (value->>'produk_id') loop
     v_prod_id := (v_item->>'produk_id')::uuid;
-    v_qty := (v_item->>'qty')::integer;
+    v_qty := nullif(btrim(coalesce(v_item->>'qty', '')), '')::integer;
     if v_qty is null or v_qty <= 0 then
       raise exception 'Kuantitas produk harus > 0';
     end if;
@@ -127,16 +131,19 @@ begin
       end if;
     end if;
 
-    if v_user_peran = 'admin' and (v_item->>'harga_khusus') is not null and (v_item->>'harga_khusus')::integer > 0 then
-      v_price := (v_item->>'harga_khusus')::integer;
-    elsif (v_item->>'diskon_manual_persen') is not null and (v_item->>'diskon_manual_persen')::integer between 0 and 99 then
-      v_manual_pct := (v_item->>'diskon_manual_persen')::integer;
+    v_harga_khusus := nullif(btrim(coalesce(v_item->>'harga_khusus', '')), '')::integer;
+    v_manual_pct := nullif(btrim(coalesce(v_item->>'diskon_manual_persen', '')), '')::integer;
+    v_manual_nom := nullif(btrim(coalesce(v_item->>'diskon_manual_nominal', '')), '')::integer;
+
+    if v_user_peran = 'admin' and v_harga_khusus is not null and v_harga_khusus > 0 then
+      v_price := v_harga_khusus;
+    elsif v_manual_pct is not null and v_manual_pct between 0 and 99 then
       v_price := greatest(1, round((v_master_price::numeric * (100 - v_manual_pct)) / 100.0)::integer);
-    elsif (v_item->>'diskon_manual_nominal') is not null and (v_item->>'diskon_manual_nominal')::integer >= 0 then
-      v_manual_nom := least(greatest(0, v_master_price - 1), (v_item->>'diskon_manual_nominal')::integer);
+    elsif v_manual_nom is not null and v_manual_nom >= 0 then
+      v_manual_nom := least(greatest(0, v_master_price - 1), v_manual_nom);
       v_price := greatest(1, v_master_price - v_manual_nom);
     else
-      v_use_co_disc := coalesce((v_item->>'pakai_diskon_perusahaan')::boolean, true);
+      v_use_co_disc := coalesce(nullif(btrim(coalesce(v_item->>'pakai_diskon_perusahaan', '')), '')::boolean, true);
       v_co_disc_unit := 0;
       if v_use_co_disc then
         if coalesce(v_co_disc_nom, 0) > 0 and v_co_disc_nom < v_master_price then
@@ -154,54 +161,53 @@ begin
     v_total_diskon := v_total_diskon + greatest(0, v_master_price - v_price) * v_qty;
   end loop;
 
-  if v_conflict_msg is not null and p_allow_offline_conflict then
-    select coalesce(sum(jumlah), 0) into v_total_toko from public.stok where toko_id = p_toko_id;
-    insert into public.transaksi (
-      id, nomor_nota, toko_id, petugas_id, nama_pembeli, total, total_diskon, status, catatan_konflik,
-      total_stok_toko_saat_itu, waktu_kejadian, disinkronkan_pada
-    ) values (
-      p_tx_id, p_nomor_nota, p_toko_id, p_petugas_id,
-      coalesce(nullif(trim(p_nama_pembeli), ''), 'Umum'),
-      v_total, v_total_diskon, 'konflik_stok', v_conflict_msg, v_total_toko, p_waktu, now()
-    );
-    insert into public.antrean_sinkronisasi (tx_id, petugas_id, label, status, waktu_kejadian)
-    values (p_tx_id, p_petugas_id, format('Konflik Offline %s — %s', p_nomor_nota, v_conflict_msg), 'konflik_stok', p_waktu);
-
-    return jsonb_build_object('tx_id', p_tx_id, 'conflict', true, 'detail', v_conflict_msg);
-  end if;
+  v_is_conflict := (v_conflict_msg is not null and p_allow_offline_conflict);
+  select coalesce(sum(jumlah), 0) into v_total_toko from public.stok where toko_id = p_toko_id;
 
   insert into public.transaksi (
-    id, nomor_nota, toko_id, petugas_id, nama_pembeli, total, total_diskon, status, waktu_kejadian, disinkronkan_pada
+    id, nomor_nota, toko_id, petugas_id, nama_pembeli, total, total_diskon,
+    status, catatan_konflik, total_stok_toko_saat_itu, waktu_kejadian, disinkronkan_pada
   ) values (
     p_tx_id, p_nomor_nota, p_toko_id, p_petugas_id,
     coalesce(nullif(trim(p_nama_pembeli), ''), 'Umum'),
-    v_total, v_total_diskon, 'selesai', p_waktu, now()
+    v_total, v_total_diskon,
+    case when v_is_conflict then 'konflik_stok' else 'selesai' end,
+    case when v_is_conflict then v_conflict_msg else null end,
+    v_total_toko, p_waktu, now()
   );
 
   for v_item in select * from jsonb_array_elements(p_items) order by (value->>'produk_id') loop
     v_prod_id := (v_item->>'produk_id')::uuid;
-    v_qty := (v_item->>'qty')::integer;
+    v_qty := nullif(btrim(coalesce(v_item->>'qty', '')), '')::integer;
     select nama, harga_jual, diskon_perusahaan_persen, diskon_perusahaan_nominal,
            grosir_min_qty, grosir_diskon_persen, grosir_diskon_nominal
     into v_prod_nama, v_master_price, v_co_disc_pct, v_co_disc_nom,
          v_ws_min_qty, v_ws_disc_pct, v_ws_disc_nom
     from public.produk where id = v_prod_id;
 
-    if v_user_peran = 'admin' and (v_item->>'harga_khusus') is not null and (v_item->>'harga_khusus')::integer > 0 then
-      v_price := (v_item->>'harga_khusus')::integer;
-      v_best_pct := case when v_price < v_master_price then round(((v_master_price - v_price)::numeric / v_master_price) * 100.0)::integer else 0 end;
+    v_harga_khusus := nullif(btrim(coalesce(v_item->>'harga_khusus', '')), '')::integer;
+    v_manual_pct := nullif(btrim(coalesce(v_item->>'diskon_manual_persen', '')), '')::integer;
+    v_manual_nom := nullif(btrim(coalesce(v_item->>'diskon_manual_nominal', '')), '')::integer;
+
+    if v_user_peran = 'admin' and v_harga_khusus is not null and v_harga_khusus > 0 then
+      v_price := v_harga_khusus;
+      v_best_pct := case when v_price < v_master_price and v_master_price > 0
+        then least(99, greatest(0, round(((v_master_price - v_price)::numeric / v_master_price) * 100.0)::integer))
+        else 0 end;
       v_disc_kind := case when v_price < v_master_price then 'khusus' else 'normal' end;
-    elsif (v_item->>'diskon_manual_persen') is not null and (v_item->>'diskon_manual_persen')::integer between 0 and 99 then
-      v_best_pct := (v_item->>'diskon_manual_persen')::integer;
+    elsif v_manual_pct is not null and v_manual_pct between 0 and 99 then
+      v_best_pct := v_manual_pct;
       v_price := greatest(1, round((v_master_price::numeric * (100 - v_best_pct)) / 100.0)::integer);
       v_disc_kind := case when v_best_pct > 0 then 'manual_perusahaan' else 'normal' end;
-    elsif (v_item->>'diskon_manual_nominal') is not null and (v_item->>'diskon_manual_nominal')::integer >= 0 then
-      v_manual_nom := least(greatest(0, v_master_price - 1), (v_item->>'diskon_manual_nominal')::integer);
+    elsif v_manual_nom is not null and v_manual_nom >= 0 then
+      v_manual_nom := least(greatest(0, v_master_price - 1), v_manual_nom);
       v_price := greatest(1, v_master_price - v_manual_nom);
-      v_best_pct := case when v_manual_nom > 0 and v_master_price > 0 then round((v_manual_nom::numeric / v_master_price) * 100.0)::integer else 0 end;
+      v_best_pct := case when v_manual_nom > 0 and v_master_price > 0
+        then least(99, greatest(0, round((v_manual_nom::numeric / v_master_price) * 100.0)::integer))
+        else 0 end;
       v_disc_kind := case when v_manual_nom > 0 then 'manual_nominal' else 'normal' end;
     else
-      v_use_co_disc := coalesce((v_item->>'pakai_diskon_perusahaan')::boolean, true);
+      v_use_co_disc := coalesce(nullif(btrim(coalesce(v_item->>'pakai_diskon_perusahaan', '')), '')::boolean, true);
       v_co_disc_unit := 0;
       if v_use_co_disc then
         if coalesce(v_co_disc_nom, 0) > 0 and v_co_disc_nom < v_master_price then
@@ -213,7 +219,9 @@ begin
 
       if v_co_disc_unit > 0 then
         v_price := greatest(1, v_master_price - v_co_disc_unit);
-        v_best_pct := case when v_master_price > 0 then round((v_co_disc_unit::numeric / v_master_price) * 100.0)::integer else 0 end;
+        v_best_pct := case when v_master_price > 0
+          then least(99, greatest(0, round((v_co_disc_unit::numeric / v_master_price) * 100.0)::integer))
+          else 0 end;
         v_disc_kind := 'perusahaan';
       else
         v_price := v_master_price;
@@ -223,10 +231,24 @@ begin
     end if;
 
     select jumlah into v_cur_qty from public.stok where toko_id = p_toko_id and produk_id = v_prod_id;
+    v_cur_qty := coalesce(v_cur_qty, 0);
 
-    update public.stok
-    set jumlah = v_cur_qty - v_qty, versi = versi + 1, diperbarui_pada = now()
-    where toko_id = p_toko_id and produk_id = v_prod_id;
+    if not v_is_conflict then
+      update public.stok
+      set jumlah = v_cur_qty - v_qty, versi = versi + 1, diperbarui_pada = now()
+      where toko_id = p_toko_id and produk_id = v_prod_id;
+
+      insert into public.mutasi_stok (
+        toko_id, produk_id, jenis, jumlah_perubahan, stok_sebelum, stok_sesudah,
+        transaksi_id, pengguna_id, catatan, waktu_kejadian, dibuat_pada
+      ) values (
+        p_toko_id, v_prod_id, 'jual', -v_qty, v_cur_qty, v_cur_qty - v_qty,
+        p_tx_id, p_petugas_id, format('Nota %s', p_nomor_nota), p_waktu, now()
+      );
+      v_sisa := v_cur_qty - v_qty;
+    else
+      v_sisa := v_cur_qty;
+    end if;
 
     insert into public.transaksi_item (
       transaksi_id, produk_id, nama_produk, harga_normal, harga_satuan,
@@ -234,17 +256,17 @@ begin
     ) values (
       p_tx_id, v_prod_id, v_prod_nama, v_master_price, v_price,
       v_best_pct, greatest(0, v_master_price - v_price) * v_qty, v_disc_kind,
-      v_qty, v_qty * v_price, v_cur_qty - v_qty
-    );
-
-    insert into public.mutasi_stok (
-      toko_id, produk_id, jenis, jumlah_perubahan, stok_sebelum, stok_sesudah,
-      transaksi_id, pengguna_id, catatan, waktu_kejadian, dibuat_pada
-    ) values (
-      p_tx_id, v_prod_id, 'jual', -v_qty, v_cur_qty, v_cur_qty - v_qty,
-      p_tx_id, p_petugas_id, format('Nota %s', p_nomor_nota), p_waktu, now()
+      v_qty, v_qty * v_price, v_sisa
     );
   end loop;
+
+  if v_is_conflict then
+    insert into public.antrean_sinkronisasi (tx_id, petugas_id, label, status, waktu_kejadian)
+    values (p_tx_id, p_petugas_id, format('Konflik Offline %s — %s', p_nomor_nota, v_conflict_msg), 'konflik_stok', p_waktu)
+    returning id into v_queue_id;
+
+    return jsonb_build_object('tx_id', p_tx_id, 'queue_id', v_queue_id, 'conflict', true, 'detail', v_conflict_msg, 'total', v_total, 'total_diskon', v_total_diskon);
+  end if;
 
   select coalesce(sum(jumlah), 0) into v_total_toko from public.stok where toko_id = p_toko_id;
   update public.transaksi set total_stok_toko_saat_itu = v_total_toko where id = p_tx_id;

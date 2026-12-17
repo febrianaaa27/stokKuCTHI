@@ -73,7 +73,23 @@
     });
     if (typeof globalScope.addEventListener === "function") {
       globalScope.addEventListener("resize", () => closeMenu());
-      globalScope.addEventListener("scroll", () => closeMenu(), true);
+      globalScope.addEventListener(
+        "scroll",
+        (e) => {
+          if (!activeMenuState) return;
+          if (Date.now() - (activeMenuState.openedAt || 0) < 150) return;
+          if (
+            activeMenuState.menuEl &&
+            typeof activeMenuState.menuEl.contains === "function" &&
+            e?.target &&
+            activeMenuState.menuEl.contains(e.target)
+          ) {
+            return;
+          }
+          closeMenu();
+        },
+        true,
+      );
     }
   }
 
@@ -191,7 +207,7 @@
 
     root.appendChild(menuEl);
     trigger.setAttribute("aria-expanded", "true");
-    activeMenuState = { trigger, menuEl };
+    activeMenuState = { trigger, menuEl, openedAt: Date.now() };
     positionMenu(trigger, menuEl);
 
     const activeBtn =

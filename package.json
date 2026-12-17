@@ -7,7 +7,7 @@
     "dev": "node --watch --watch-preserve-output server.js --dev",
     "start": "node server.js",
     "preview": "node server.js",
-    "test": "node test/api.test.js && node test/thermal-printer.test.js && node test/breadcrumb.test.js && node test/chart.test.js && node test/dropdown-menu.test.js && node test/toast.test.js && node test/home-stock.test.js && node test/login-ui.test.js",
+    "test": "node test/api.test.js && node test/thermal-printer.test.js && node test/breadcrumb.test.js && node test/chart.test.js && node test/dropdown-menu.test.js && node test/toast.test.js && node test/home-stock.test.js && node test/login-ui.test.js && node test/product-colors.test.js",
     "supabase:check": "node scripts/verify-supabase.js"
   },
   "dependencies": {

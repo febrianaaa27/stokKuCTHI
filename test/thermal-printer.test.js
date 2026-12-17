@@ -243,14 +243,9 @@ async function runDashboardScenario({
     "staffDisplayName",
     "staffDisplayUsername",
     "revokedBanner",
-    "screenLockModal",
     "saleConfirmModal",
-    "unlockPinInput",
     "newPasswordInput",
     "changePasswordForm",
-    "lockScreenBtn",
-    "lockScreenBtn2",
-    "unlockForm",
     "testPrintBtn",
     "retryPrintBtn",
     "switchPrinterBtn",
@@ -861,6 +856,69 @@ async function runTests() {
       disconnected.getEl("adminPairedDeviceBadge").textContent,
       "RPP02N (Belum Terhubung)",
     );
+  });
+
+  await test("ensureBleCharacteristic reuses connected device without characteristic and rejects overlapping BLE prints", async () => {
+    const dev = createFakeBleDevice({ id: "rpp-preconn", name: "RPP02N" });
+    await dev.gatt.connect(); // already connected at OS level, gatt.connected === true
+    let failFirstLookup = true;
+    const origConnect = dev.gatt.connect;
+    dev.gatt.getPrimaryService = async () => {
+      throw new Error("Transient service discovery failure");
+    };
+    dev.gatt.getPrimaryServices = async () => {
+      throw new Error("Transient service discovery failure");
+    };
+    dev.gatt.connect = async () => {
+      const srv = await origConnect();
+      failFirstLookup = false;
+      return srv;
+    };
+
+    let requestDeviceCalled = false;
+    const { api } = loadThermalModule({
+      bluetooth: {
+        getDevices: async () => [dev],
+        requestDevice: async () => {
+          requestDeviceCalled = true;
+          return dev;
+        },
+      },
+    });
+    api.setPairedDeviceMeta({
+      id: "rpp-preconn",
+      name: "RPP02N",
+      transport: "web_bluetooth",
+    });
+
+    // autoReconnect stores activeBleDevice=dev with gatt.connected=true, activeBleCharacteristic=null
+    const rec = await api.autoReconnectPairedPrinter();
+    assert.strictEqual(rec.ok, false);
+    assert.strictEqual(failFirstLookup, true);
+
+    // Printing must call ensureBleCharacteristic -> dev.gatt.connect() without opening OS picker
+    await api.printReceipt("TEST 1\n", {
+      transportMode: "web_bluetooth",
+      printerName: "RPP02N",
+    });
+    assert.strictEqual(requestDeviceCalled, false);
+    assert.strictEqual(failFirstLookup, false);
+
+    // Concurrent hardware print guard
+    const p1 = api.printReceipt("A".repeat(400), {
+      transportMode: "web_bluetooth",
+      printerName: "RPP02N",
+      chunkDelayMs: 10,
+    });
+    await assert.rejects(
+      () =>
+        api.printReceipt("TEST 2\n", {
+          transportMode: "web_bluetooth",
+          printerName: "RPP02N",
+        }),
+      /masih berjalan/i,
+    );
+    await p1;
   });
 
   console.log(`\nAll ${passed} thermal printer pairing tests passed!\n`);

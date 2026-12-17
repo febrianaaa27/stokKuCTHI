@@ -446,6 +446,7 @@ async function runTests() {
     initialVerifier,
     initiallyLocked = false,
     onLine = true,
+    fakeClock = null,
     fetchHandler,
   }) {
     const code = fs.readFileSync(
@@ -559,6 +560,7 @@ async function runTests() {
     };
 
     const docListeners = {};
+    const docListenerOpts = {};
     const documentMock = {
       hidden: false,
       body: { classList: makeClassList(), appendChild: () => {} },
@@ -568,20 +570,57 @@ async function runTests() {
       querySelector: () => null,
       createElement: (tag) => makeEl(`dyn-${tag}`),
       createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
-      addEventListener: (ev, fn) => {
+      addEventListener: (ev, fn, opts) => {
         docListeners[ev] = docListeners[ev] || [];
         docListeners[ev].push(fn);
+        docListenerOpts[ev] = docListenerOpts[ev] || [];
+        docListenerOpts[ev].push(opts || null);
       },
       removeEventListener: () => {},
     };
 
+    const capturedTimeouts = new Map();
+    const capturedIntervals = [];
+    let nextFakeTimerId = 1;
     const vmSetTimeout = (fn, delay = 0, ...args) => {
+      if (fakeClock && delay >= 1000) {
+        const id = nextFakeTimerId++;
+        capturedTimeouts.set(id, { fn, delay, args });
+        return id;
+      }
       const t = setTimeout(fn, delay, ...args);
       if (delay >= 1000 && t && typeof t.unref === "function") {
         t.unref();
       }
       return t;
     };
+    const vmClearTimeout = (id) => {
+      if (fakeClock && capturedTimeouts.has(id)) {
+        capturedTimeouts.delete(id);
+        return;
+      }
+      clearTimeout(id);
+    };
+    const vmSetInterval = (fn, delay = 0) => {
+      if (fakeClock) {
+        capturedIntervals.push({ fn, delay });
+        return capturedIntervals.length;
+      }
+      return 0;
+    };
+
+    const RealDate = Date;
+    const DateForVm = fakeClock
+      ? class FakeDate extends RealDate {
+          constructor(...args) {
+            if (args.length === 0) super(fakeClock.now);
+            else super(...args);
+          }
+          static now() {
+            return fakeClock.now;
+          }
+        }
+      : Date;
 
     const winListeners = {};
     const windowObj = {
@@ -599,8 +638,8 @@ async function runTests() {
       },
       removeEventListener: () => {},
       setTimeout: vmSetTimeout,
-      clearTimeout,
-      setInterval: () => 0,
+      clearTimeout: vmClearTimeout,
+      setInterval: vmSetInterval,
       clearInterval: () => {},
       fetch: fetchHandler,
     };
@@ -628,7 +667,7 @@ async function runTests() {
       decodeURIComponent,
       URL,
       setTimeout: vmSetTimeout,
-      clearTimeout,
+      clearTimeout: vmClearTimeout,
       setInterval: windowObj.setInterval,
       clearInterval: windowObj.clearInterval,
       Promise,
@@ -638,7 +677,7 @@ async function runTests() {
       Uint8Array,
       Buffer,
       Intl,
-      Date,
+      Date: DateForVm,
       JSON,
       Math,
       Number,
@@ -655,10 +694,19 @@ async function runTests() {
     for (let i = 0; i < 12; i++) {
       await new Promise((r) => setTimeout(r, 10));
     }
-    return { getEl, sessStore, localStore, windowObj, docListeners };
+    return {
+      getEl,
+      sessStore,
+      localStore,
+      windowObj,
+      docListeners,
+      docListenerOpts,
+      capturedTimeouts,
+      capturedIntervals,
+    };
   }
 
-  await test("Sales boot after 401 token/refresh failure stays in PIN-only lock modal without kicking to full login, and PIN re-authenticates via sales-login", async () => {
+  await test("Sales keeps session persistent without PIN lock after login, auto-refreshes tokens, and clears session on logout or unrecoverable 401", async () => {
     const calls = [];
     const salesUser = {
       id: "u-sales-1",
@@ -691,38 +739,20 @@ async function runTests() {
       serverTime: new Date().toISOString(),
     };
 
-    const { getEl, sessStore } = await runAuthLockScenario({
+    // Case 1: /api/auth/me returns 401 once -> silent /api/auth/refresh succeeds -> stays open, no PIN requested!
+    const refreshedBoot = await runAuthLockScenario({
       scriptFile: "dashboard.js",
       sessionKey: "stokku_sales_session_v1",
-      screenLockKey: "stokku_screen_locked_v1",
       sessionPayload: {
-        accessToken: "expired.jwt.token",
-        refreshToken: "expired.refresh.token",
+        accessToken: "stale.jwt.token",
+        refreshToken: "valid.refresh.token",
         user: salesUser,
       },
       fetchHandler: async (url, opts = {}) => {
         const pathUrl = String(url);
-        const body = opts.body ? JSON.parse(opts.body) : {};
-        calls.push({ url: pathUrl, method: opts.method || "GET", body });
-        if (pathUrl.includes("/api/auth/me")) {
-          return {
-            ok: false,
-            status: 401,
-            json: async () => ({
-              error: "Token tidak valid atau telah kedaluwarsa.",
-            }),
-          };
-        }
+        const headers = opts.headers || {};
+        calls.push({ url: pathUrl, method: opts.method || "GET" });
         if (pathUrl.includes("/api/auth/refresh")) {
-          return {
-            ok: false,
-            status: 401,
-            json: async () => ({ error: "Refresh token kedaluwarsa." }),
-          };
-        }
-        if (pathUrl.includes("/api/auth/sales-login")) {
-          assert.strictEqual(body.username, "rafi");
-          assert.strictEqual(body.password, "1234");
           return {
             ok: true,
             status: 200,
@@ -733,6 +763,20 @@ async function runTests() {
             }),
           };
         }
+        if (pathUrl.includes("/api/auth/me")) {
+          if (headers.Authorization === "Bearer stale.jwt.token") {
+            return {
+              ok: false,
+              status: 401,
+              json: async () => ({ error: "Token kedaluwarsa." }),
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ user: salesUser }),
+          };
+        }
         if (pathUrl.includes("/api/bootstrap")) {
           return { ok: true, status: 200, json: async () => bootstrapPayload };
         }
@@ -740,41 +784,66 @@ async function runTests() {
       },
     });
 
-    assert.strictEqual(
-      getEl("salesAuthGate").hidden,
-      true,
-      "Must NOT kick open Sales tab back to full login gate on 401",
+    assert.strictEqual(refreshedBoot.getEl("salesAuthGate").hidden, true);
+    assert.strictEqual(refreshedBoot.getEl("salesShell").hidden, false);
+    assert.ok(
+      calls.some((c) => c.url.includes("/api/auth/refresh")),
+      "Boot with stale accessToken must refresh silently",
     );
-    assert.strictEqual(getEl("salesShell").hidden, false);
+    assert.ok(
+      !calls.some(
+        (c) =>
+          c.url.includes("/api/auth/verify-pin") ||
+          c.url.includes("/api/auth/sales-login"),
+      ),
+      "Must NEVER ask for PIN again after login",
+    );
+    const savedInLocal = JSON.parse(
+      refreshedBoot.localStore.get("stokku_sales_session_v1"),
+    );
+    assert.strictEqual(savedInLocal.accessToken, "fresh.access.token");
     assert.strictEqual(
-      getEl("screenLockModal").hidden,
+      refreshedBoot.sessStore.has("stokku_sales_session_v1"),
       false,
-      "Must show PIN-only screenLockModal instead of full login",
     );
-    assert.ok(sessStore.has("stokku_sales_session_v1"));
 
-    // Unlock using ONLY PIN input (no username prompt)
-    getEl("unlockPinInput").value = "1234";
-    await getEl("unlockForm").dispatchEvent({ type: "submit" });
-    for (let i = 0; i < 6; i++) {
-      await new Promise((r) => setTimeout(r, 10));
-    }
-
-    assert.strictEqual(getEl("screenLockModal").hidden, true);
-    assert.strictEqual(getEl("salesAuthGate").hidden, true);
-    assert.ok(
-      calls.some((c) => c.url.includes("/api/auth/sales-login")),
-      "Unlock after token expiry must re-issue tokens via /api/auth/sales-login",
+    // Case 2: Both access & refresh rejected with 401 -> cleanly returns to login screen without PIN lock loop
+    const failedBoot = await runAuthLockScenario({
+      scriptFile: "dashboard.js",
+      sessionKey: "stokku_sales_session_v1",
+      sessionPayload: {
+        accessToken: "expired.jwt.token",
+        refreshToken: "expired.refresh.token",
+        user: salesUser,
+      },
+      fetchHandler: async (url) => {
+        const pathUrl = String(url);
+        if (pathUrl.includes("/api/auth/me")) {
+          return {
+            ok: false,
+            status: 401,
+            json: async () => ({ error: "Token kedaluwarsa." }),
+          };
+        }
+        if (pathUrl.includes("/api/auth/refresh")) {
+          return {
+            ok: false,
+            status: 401,
+            json: async () => ({ error: "Refresh token kedaluwarsa." }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      },
+    });
+    assert.strictEqual(failedBoot.getEl("salesAuthGate").hidden, false);
+    assert.strictEqual(failedBoot.getEl("salesShell").hidden, true);
+    assert.strictEqual(
+      failedBoot.localStore.has("stokku_sales_session_v1"),
+      false,
     );
-    assert.ok(
-      calls.some((c) => c.url.includes("/api/bootstrap")),
-      "Unlock must sync bootstrap data after acquiring fresh access token",
-    );
-    const savedAfter = JSON.parse(sessStore.get("stokku_sales_session_v1"));
-    assert.strictEqual(savedAfter.accessToken, "fresh.access.token");
   });
 
-  await test("Sales offline boot with open session keeps shell open and Keluar/Ganti Akun exits cleanly", async () => {
+  await test("Sales offline boot with open session keeps shell open without PIN prompt and salesLogoutBtn exits cleanly", async () => {
     const salesUser = {
       id: "u-sales-2",
       nama: "Budi",
@@ -783,10 +852,9 @@ async function runTests() {
       aktif: true,
     };
 
-    const { getEl, sessStore } = await runAuthLockScenario({
+    const { getEl, sessStore, localStore } = await runAuthLockScenario({
       scriptFile: "dashboard.js",
       sessionKey: "stokku_sales_session_v1",
-      screenLockKey: "stokku_screen_locked_v1",
       onLine: false,
       sessionPayload: {
         accessToken: "cached.jwt.token",
@@ -805,14 +873,15 @@ async function runTests() {
     );
     assert.strictEqual(getEl("salesShell").hidden, false);
 
-    // Explicit Keluar / Ganti Akun returns to full login gate and clears session
-    await getEl("lockSwitchAccountBtn").click();
+    // Explicit logout returns to login gate and clears both storages
+    await getEl("salesLogoutBtn").click();
     assert.strictEqual(getEl("salesAuthGate").hidden, false);
     assert.strictEqual(getEl("salesShell").hidden, true);
     assert.strictEqual(sessStore.has("stokku_sales_session_v1"), false);
+    assert.strictEqual(localStore.has("stokku_sales_session_v1"), false);
   });
 
-  await test("Admin boot after 401 token/refresh failure stays in password-only lock modal without kicking to full login", async () => {
+  await test("Admin keeps session persistent without lock screen after login, silently refreshes tokens, stays open offline, and clears session on logout or unrecoverable 401", async () => {
     const calls = [];
     const adminUser = {
       id: "u-admin-1",
@@ -837,38 +906,22 @@ async function runTests() {
       serverTime: new Date().toISOString(),
     };
 
-    const { getEl, sessStore } = await runAuthLockScenario({
+    // Case 1: /api/auth/me returns 401 -> silent /api/auth/refresh succeeds -> stays open in adminShell with no lock modal
+    const refreshedAdmin = await runAuthLockScenario({
       scriptFile: "admin.js",
       sessionKey: "stokku_admin_session_v1",
       screenLockKey: "stokku_admin_screen_locked_v1",
+      initiallyLocked: true,
       sessionPayload: {
-        accessToken: "expired.admin.jwt",
-        refreshToken: "expired.admin.refresh",
+        accessToken: "stale.admin.jwt",
+        refreshToken: "valid.admin.refresh",
         user: adminUser,
       },
       fetchHandler: async (url, opts = {}) => {
         const pathUrl = String(url);
-        const body = opts.body ? JSON.parse(opts.body) : {};
-        calls.push({ url: pathUrl, method: opts.method || "GET", body });
-        if (pathUrl.includes("/api/auth/me")) {
-          return {
-            ok: false,
-            status: 401,
-            json: async () => ({
-              error: "Token tidak valid atau telah kedaluwarsa.",
-            }),
-          };
-        }
+        const headers = opts.headers || {};
+        calls.push({ url: pathUrl, method: opts.method || "GET" });
         if (pathUrl.includes("/api/auth/refresh")) {
-          return {
-            ok: false,
-            status: 401,
-            json: async () => ({ error: "Refresh token kedaluwarsa." }),
-          };
-        }
-        if (pathUrl.includes("/api/auth/login")) {
-          assert.strictEqual(body.username, "admin");
-          assert.strictEqual(body.password, "AdminPass123");
           return {
             ok: true,
             status: 200,
@@ -879,6 +932,20 @@ async function runTests() {
             }),
           };
         }
+        if (pathUrl.includes("/api/auth/me")) {
+          if (headers.Authorization === "Bearer stale.admin.jwt") {
+            return {
+              ok: false,
+              status: 401,
+              json: async () => ({ error: "Token kedaluwarsa." }),
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ user: adminUser }),
+          };
+        }
         if (pathUrl.includes("/api/bootstrap")) {
           return { ok: true, status: 200, json: async () => adminSnap };
         }
@@ -886,73 +953,78 @@ async function runTests() {
       },
     });
 
+    assert.strictEqual(refreshedAdmin.getEl("adminLoginScreen").hidden, true);
+    assert.strictEqual(refreshedAdmin.getEl("adminShell").hidden, false);
     assert.strictEqual(
-      getEl("adminLoginScreen").hidden,
-      true,
-      "Must NOT kick open Admin tab back to full login screen on 401",
-    );
-    assert.strictEqual(getEl("adminShell").hidden, false);
-    assert.strictEqual(
-      getEl("adminLockModal").hidden,
+      refreshedAdmin.sessStore.has("stokku_admin_screen_locked_v1"),
       false,
-      "Must show password-only adminLockModal instead of full login",
+    );
+    assert.ok(calls.some((c) => c.url.includes("/api/auth/refresh")));
+    assert.ok(!calls.some((c) => c.url.includes("/api/auth/verify-pin")));
+    const savedInLocal = JSON.parse(
+      refreshedAdmin.localStore.get("stokku_admin_session_v1"),
+    );
+    assert.strictEqual(savedInLocal.accessToken, "fresh.admin.jwt");
+
+    // Case 2: Both access & refresh rejected with 401 -> cleanly returns to login screen
+    const failedAdmin = await runAuthLockScenario({
+      scriptFile: "admin.js",
+      sessionKey: "stokku_admin_session_v1",
+      sessionPayload: {
+        accessToken: "expired.admin.jwt",
+        refreshToken: "expired.admin.refresh",
+        user: adminUser,
+      },
+      fetchHandler: async (url) => {
+        const pathUrl = String(url);
+        if (pathUrl.includes("/api/auth/me")) {
+          return {
+            ok: false,
+            status: 401,
+            json: async () => ({ error: "Token kedaluwarsa." }),
+          };
+        }
+        if (pathUrl.includes("/api/auth/refresh")) {
+          return {
+            ok: false,
+            status: 401,
+            json: async () => ({ error: "Refresh token kedaluwarsa." }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      },
+    });
+    assert.strictEqual(failedAdmin.getEl("adminLoginScreen").hidden, false);
+    assert.strictEqual(failedAdmin.getEl("adminShell").hidden, true);
+    assert.strictEqual(
+      failedAdmin.localStore.has("stokku_admin_session_v1"),
+      false,
     );
 
-    getEl("adminUnlockPassword").value = "AdminPass123";
-    await getEl("adminUnlockForm").dispatchEvent({ type: "submit" });
-    for (let i = 0; i < 6; i++) {
-      await new Promise((r) => setTimeout(r, 10));
-    }
-
-    assert.strictEqual(getEl("adminLockModal").hidden, true);
-    assert.strictEqual(getEl("adminLoginScreen").hidden, true);
-    assert.ok(calls.some((c) => c.url.includes("/api/auth/login")));
-    assert.ok(calls.some((c) => c.url.includes("/api/bootstrap")));
-    const savedAfter = JSON.parse(sessStore.get("stokku_admin_session_v1"));
-    assert.strictEqual(savedAfter.accessToken, "fresh.admin.jwt");
-    const savedVerifier = sessStore.get("stokku_admin_verifier_v1");
-    assert.ok(
-      savedVerifier,
-      "Unlocking online stores in-session SHA-256 verifier",
-    );
-
-    // Admin Keluar / Ganti Akun returns to full login screen and wipes verifier
-    await getEl("adminLockSwitchBtn").click();
-    assert.strictEqual(getEl("adminLoginScreen").hidden, false);
-    assert.strictEqual(getEl("adminShell").hidden, true);
-    assert.strictEqual(sessStore.has("stokku_admin_session_v1"), false);
-    assert.strictEqual(sessStore.has("stokku_admin_verifier_v1"), false);
-
-    // Offline Admin boot with open locked session verifies password locally without full re-login
+    // Case 3: Offline Admin boot stays inside adminShell without lock screen, and Logout clears storages
     const offlineAdmin = await runAuthLockScenario({
       scriptFile: "admin.js",
       sessionKey: "stokku_admin_session_v1",
-      screenLockKey: "stokku_admin_screen_locked_v1",
-      verifierKey: "stokku_admin_verifier_v1",
-      initialVerifier: savedVerifier,
-      initiallyLocked: true,
       onLine: false,
-      sessionPayload: savedAfter,
+      sessionPayload: savedInLocal,
       fetchHandler: async () => {
-        throw new Error("Should not hit network while offline");
+        throw new TypeError("Failed to fetch (offline)");
       },
     });
     assert.strictEqual(offlineAdmin.getEl("adminLoginScreen").hidden, true);
-    assert.strictEqual(offlineAdmin.getEl("adminLockModal").hidden, false);
+    assert.strictEqual(offlineAdmin.getEl("adminShell").hidden, false);
 
-    offlineAdmin.getEl("adminUnlockPassword").value = "WrongPass999";
-    await offlineAdmin
-      .getEl("adminUnlockForm")
-      .dispatchEvent({ type: "submit" });
-    assert.strictEqual(offlineAdmin.getEl("adminLockModal").hidden, false);
-    assert.strictEqual(offlineAdmin.getEl("adminUnlockError").hidden, false);
-
-    offlineAdmin.getEl("adminUnlockPassword").value = "AdminPass123";
-    await offlineAdmin
-      .getEl("adminUnlockForm")
-      .dispatchEvent({ type: "submit" });
-    assert.strictEqual(offlineAdmin.getEl("adminLockModal").hidden, true);
-    assert.strictEqual(offlineAdmin.getEl("adminLoginScreen").hidden, true);
+    await offlineAdmin.getEl("adminLogoutBtn").click();
+    assert.strictEqual(offlineAdmin.getEl("adminLoginScreen").hidden, false);
+    assert.strictEqual(offlineAdmin.getEl("adminShell").hidden, true);
+    assert.strictEqual(
+      offlineAdmin.sessStore.has("stokku_admin_session_v1"),
+      false,
+    );
+    assert.strictEqual(
+      offlineAdmin.localStore.has("stokku_admin_session_v1"),
+      false,
+    );
   });
 
   await test("Stock notifications ignore stok 0 completely and only notify when store stock <= 2 (> 0)", async () => {
@@ -1116,7 +1188,6 @@ async function runTests() {
     const twoAdmin = await runAuthLockScenario({
       scriptFile: "admin.js",
       sessionKey: "stokku_admin_session_v1",
-      screenLockKey: "stokku_admin_screen_locked_v1",
       sessionPayload: {
         accessToken: "ok.jwt",
         refreshToken: "ok.ref",
@@ -1172,6 +1243,357 @@ async function runTests() {
       twoAdmin.getEl("toastRegion").children[0].textContent;
     assert.ok(adminToastText.includes("Produk Tinggal Dua"));
     assert.ok(!adminToastText.includes("Produk Nol"));
+  });
+
+  await test("Overview Status Stok per Toko condenses columns cleanly on mobile without clipping", async () => {
+    const admHtml = fs.readFileSync(
+      path.join(__dirname, "..", "admin.html"),
+      "utf8",
+    );
+    const tblCss = fs.readFileSync(
+      path.join(__dirname, "..", "ui-table.css"),
+      "utf8",
+    );
+    const admJs = fs.readFileSync(
+      path.join(__dirname, "..", "admin.js"),
+      "utf8",
+    );
+    assert.ok(admHtml.includes("overview-stores-table"));
+    assert.ok(admHtml.includes('<th class="col-hide-mobile">Tipe</th>'));
+    assert.ok(admHtml.includes('<th class="col-hide-mobile">Wilayah</th>'));
+    assert.ok(
+      admHtml.includes('<th class="col-hide-mobile">PIC &amp; Kontak</th>'),
+    );
+    assert.ok(
+      admHtml.includes(
+        '<th class="col-hide-mobile text-right">Nilai Stok</th>',
+      ),
+    );
+    assert.ok(tblCss.includes(".store-meta-mobile"));
+    assert.ok(tblCss.includes(".store-value-mobile"));
+    assert.ok(admJs.includes('class="store-meta-mobile"'));
+    assert.ok(admJs.includes('class="store-value-mobile mono"'));
+    assert.ok(admJs.includes("data-overview-store"));
+
+    // Manajemen Akun uses same mobile 3-column condensation
+    assert.ok(admHtml.includes("admin-users-table"));
+    assert.ok(admHtml.includes('<th class="col-hide-mobile">Username</th>'));
+    assert.ok(
+      admHtml.includes('<th class="col-hide-mobile">Email Verifikasi</th>'),
+    );
+    assert.ok(admHtml.includes('<th class="col-hide-mobile">Status Sesi</th>'));
+    assert.ok(tblCss.includes(".user-meta-mobile"));
+    assert.ok(tblCss.includes(".admin-users-table .user-actions-group"));
+    assert.ok(admJs.includes('class="user-meta-mobile mono"'));
+    assert.ok(admJs.includes("user-actions-group"));
+
+    // Stok Masuk history table & workspace mobile layout
+    const admCss = fs.readFileSync(
+      path.join(__dirname, "..", "admin.css"),
+      "utf8",
+    );
+    assert.ok(admHtml.includes("restock-history-table"));
+    assert.ok(
+      admHtml.includes('<th class="ui-table-head col-hide-mobile">Lokasi</th>'),
+    );
+    assert.ok(
+      admHtml.includes('<th class="ui-table-head col-hide-mobile">Produk</th>'),
+    );
+    assert.ok(
+      admHtml.includes('<th class="ui-table-head col-hide-mobile">Admin</th>'),
+    );
+    assert.ok(tblCss.includes(".restock-hist-mobile"));
+    assert.ok(tblCss.includes(".restock-after-mobile"));
+    assert.ok(admJs.includes('class="restock-hist-mobile"'));
+    assert.ok(admJs.includes('class="restock-after-mobile mono"'));
+    assert.ok(
+      admJs.includes('inputmode="numeric" class="input input-sm restock-qty'),
+    );
+    assert.ok(admCss.includes("scroll-snap-type: x proximity"));
+
+    // Riwayat Penjualan Petani mobile 3-column condensation on both Sales & Admin
+    const dashHtml = fs.readFileSync(
+      path.join(__dirname, "..", "dashboard.html"),
+      "utf8",
+    );
+    const dashJs = fs.readFileSync(
+      path.join(__dirname, "..", "dashboard.js"),
+      "utf8",
+    );
+    assert.ok(dashHtml.includes("manual-sales-table"));
+    assert.ok(
+      dashHtml.includes('<th class="ui-table-head col-hide-mobile">Waktu</th>'),
+    );
+    assert.ok(
+      dashHtml.includes(
+        '<th class="ui-table-head col-hide-mobile">Alamat</th>',
+      ),
+    );
+    assert.ok(admHtml.includes("manual-sales-table"));
+    assert.ok(
+      admHtml.includes('<th class="ui-table-head col-hide-mobile">Sales</th>'),
+    );
+    assert.ok(tblCss.includes(".manual-meta-mobile"));
+    assert.ok(tblCss.includes(".manual-actions-group"));
+    assert.ok(dashJs.includes('class="manual-meta-mobile"'));
+    assert.ok(admJs.includes('class="manual-meta-mobile"'));
+    assert.ok(admJs.includes("manual-actions-group"));
+  });
+
+  await test("Neither Sales nor Admin shows any inactivity screen lock even after 30+ minutes idle", async () => {
+    const emptyBoot = {
+      regions: [],
+      stores: [],
+      products: [],
+      stocks: {},
+      transactions: [],
+      manualSales: [],
+      mutations: [],
+      offlineQueue: [],
+      auditLogs: [],
+      settings: { defaultPaperWidth: 58 },
+      serverTime: new Date().toISOString(),
+    };
+
+    // Sales: never locks or asks for PIN even after 30 minutes idle
+    const salesClock = { now: 1700000000000 };
+    const salesUser = {
+      id: "u-idle-1",
+      nama: "Sales Aktif",
+      username: "sales.aktif",
+      peran: "user",
+      aktif: true,
+    };
+    const salesSim = await runAuthLockScenario({
+      scriptFile: "dashboard.js",
+      sessionKey: "stokku_sales_session_v1",
+      fakeClock: salesClock,
+      onLine: true,
+      sessionPayload: {
+        accessToken: "valid.token",
+        refreshToken: "valid.refresh",
+        user: salesUser,
+      },
+      fetchHandler: async (url) => {
+        const u = String(url);
+        if (u.includes("/api/auth/me")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ user: salesUser }),
+          };
+        }
+        if (u.includes("/api/bootstrap")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ...emptyBoot, user: salesUser }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      },
+    });
+    salesClock.now += 30 * 60 * 1000;
+    for (const iv of salesSim.capturedIntervals) {
+      await iv.fn();
+    }
+    assert.strictEqual(salesSim.getEl("salesShell").hidden, false);
+    assert.strictEqual(salesSim.getEl("salesAuthGate").hidden, true);
+
+    // Admin: never locks or prompts after inactivity either
+    const adminClock = { now: 1700000000000 };
+    const adminUser = {
+      id: "u-idle-adm",
+      nama: "Admin Aktif",
+      username: "admin@stokku.co.id",
+      peran: "admin",
+      aktif: true,
+    };
+    const adminSim = await runAuthLockScenario({
+      scriptFile: "admin.js",
+      sessionKey: "stokku_admin_session_v1",
+      fakeClock: adminClock,
+      onLine: true,
+      sessionPayload: {
+        accessToken: "valid.token",
+        refreshToken: "valid.refresh",
+        user: adminUser,
+      },
+      fetchHandler: async (url) => {
+        const u = String(url);
+        if (u.includes("/api/auth/me")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ user: adminUser }),
+          };
+        }
+        if (u.includes("/api/bootstrap")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ...emptyBoot,
+              user: adminUser,
+              users: [adminUser],
+            }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      },
+    });
+    adminClock.now += 30 * 60 * 1000;
+    for (const [, entry] of Array.from(adminSim.capturedTimeouts.entries())) {
+      entry.fn(...entry.args);
+    }
+    for (const iv of adminSim.capturedIntervals) {
+      await iv.fn();
+    }
+    assert.strictEqual(adminSim.getEl("adminShell").hidden, false);
+    assert.strictEqual(adminSim.getEl("adminLoginScreen").hidden, true);
+  });
+
+  await test("Sales clears stale lock flags, refreshes expired JWT without PIN prompt, and serverless secret is deterministic when SUPABASE_SERVICE_ROLE_KEY is present", async () => {
+    const { resolveTokenSecret } = require("../lib/auth");
+    const s1 = resolveTokenSecret(
+      { VERCEL: "1", SUPABASE_SERVICE_ROLE_KEY: "srv-key-123" },
+      ["node", "server.js"],
+    );
+    const s2 = resolveTokenSecret(
+      { VERCEL: "1", SUPABASE_SERVICE_ROLE_KEY: "srv-key-123" },
+      ["node", "server.js"],
+    );
+    assert.strictEqual(s1, s2);
+    assert.strictEqual(s1.length, 64);
+
+    const expPayload = Buffer.from(
+      JSON.stringify({ sub: "u-sales-exp", exp: Date.now() - 60000 }),
+    ).toString("base64url");
+    const expiredJwt = `h.${expPayload}.s`;
+    let refreshCalls = 0;
+
+    const sim = await runAuthLockScenario({
+      scriptFile: "dashboard.js",
+      sessionKey: "stokku_sales_session_v1",
+      screenLockKey: "stokku_screen_locked_v1",
+      initiallyLocked: true,
+      sessionPayload: {
+        accessToken: expiredJwt,
+        refreshToken: "valid-ref",
+        user: {
+          id: "u-sales-exp",
+          nama: "Siti",
+          username: "siti",
+          peran: "user",
+          aktif: true,
+        },
+      },
+      fetchHandler: async (url) => {
+        if (url === "/api/auth/refresh") {
+          refreshCalls += 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              accessToken: "fresh-tok",
+              refreshToken: "fresh-ref",
+              user: {
+                id: "u-sales-exp",
+                nama: "Siti",
+                username: "siti",
+                peran: "user",
+                aktif: true,
+              },
+            }),
+          };
+        }
+        if (url === "/api/auth/me") {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              user: {
+                id: "u-sales-exp",
+                nama: "Siti",
+                username: "siti",
+                peran: "user",
+                aktif: true,
+              },
+            }),
+          };
+        }
+        if (url === "/api/bootstrap") {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              user: {
+                id: "u-sales-exp",
+                nama: "Siti",
+                username: "siti",
+                peran: "user",
+                aktif: true,
+              },
+              settings: { defaultPaperWidth: 58 },
+              regions: [],
+              stores: [],
+              products: [],
+              stocks: {},
+              transactions: [],
+              manualSales: [],
+              mutations: [],
+              serverTime: new Date().toISOString(),
+            }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      },
+    });
+
+    assert.strictEqual(refreshCalls, 1);
+    assert.strictEqual(sim.sessStore.has("stokku_screen_locked_v1"), false);
+    assert.strictEqual(sim.getEl("salesShell").hidden, false);
+    assert.strictEqual(sim.getEl("salesAuthGate").hidden, true);
+
+    const admHtml = fs.readFileSync(
+      path.join(__dirname, "..", "admin.html"),
+      "utf8",
+    );
+    const dashHtml = fs.readFileSync(
+      path.join(__dirname, "..", "dashboard.html"),
+      "utf8",
+    );
+    assert.strictEqual(
+      (admHtml.match(/id="adminChangePasswordForm"/g) || []).length,
+      1,
+      "admin.html must have only one adminChangePasswordForm",
+    );
+    assert.strictEqual(
+      (admHtml.match(/id="restockLargeConfirmWrap"/g) || []).length,
+      1,
+      "admin.html must have only one restockLargeConfirmWrap",
+    );
+    assert.strictEqual(
+      /<label[^>]*id="restockLargeConfirmWrap"[^>]*style=/i.test(admHtml),
+      false,
+      "restockLargeConfirmWrap must not use inline display style overriding hidden",
+    );
+    assert.strictEqual(admHtml.includes('id="adminLockModal"'), false);
+    assert.strictEqual(admHtml.includes('id="adminUnlockPassword"'), false);
+    assert.strictEqual(admHtml.includes('id="adminNavLockBtn"'), false);
+    assert.ok(
+      admHtml.indexOf('id="toastRegion"') >
+        admHtml.indexOf('id="receiptModal"'),
+      "admin #toastRegion must be outside #adminShell at body level",
+    );
+    assert.strictEqual(dashHtml.includes('id="screenLockModal"'), false);
+    assert.strictEqual(dashHtml.includes('id="unlockPinInput"'), false);
+    assert.strictEqual(dashHtml.includes('id="lockScreenBtn"'), false);
+    assert.ok(
+      dashHtml.indexOf('id="toastRegion"') >
+        dashHtml.indexOf('id="stockOutModal"'),
+      "dashboard #toastRegion must be outside #salesShell at body level",
+    );
   });
 
   console.log(`\nAll ${passed} home stock & session lock tests passed!\n`);
